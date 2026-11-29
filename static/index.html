@@ -4663,20 +4663,8 @@ function maybeOpenDirectPayAfterCashout(gameId, playerId, chips, afterResult){
     openModal({type: "nightResult", gameId, playerId, chips});
     return;
   }
-  // My own loss is paid from the player screen's "תשלום עכשיו" section, no window.
-  if (myIdentity.myPlayers && myIdentity.myPlayers[g.communityId] === playerId) return;
-  const c = getCommunity(g.communityId);
-  // Only for player-to-player settlement - with a group Paybox/Bit the money goes to the
-  // group, so there's no "who did you pay" to ask.
-  if (!c || (c.settlementDefault || "direct") !== "direct") return;
-  const seatedIds = (g.seats||[]).filter(Boolean);
-  const allOut = seatedIds.length > 0 && seatedIds.every(sid => sid in g.cashouts);
-  if (allOut || g.closed) return;
-  const buyinTotal = g.buyins.filter(b=>b.playerId===playerId).reduce((s,b)=>s+b.amount,0);
-  const profit = chips - buyinTotal + directPaidNet(g, playerId);
-  if (profit >= -0.5) return;
-  autoOpenedDirectPay.add(`${gameId}:${playerId}`); // keep the render-time scanner from also firing for the same cash-out
-  openModal({type:"directPay", gameId, fromPlayerId: playerId, amount: String(Math.round(Math.abs(profit)*100)/100)});
+  // Paying (now) is done from the player screen's "למי להעביר?" section - for me and, when
+  // I cashed someone else out, on their screen too. No window opens here.
 }
 // Which seated players the admin screen's pot-balance-fix section has checked off to
 // share an equal-split correction - UI-only, not persisted, reset on nav (see go()).
@@ -5674,10 +5662,11 @@ function payNowAlloc(rest, recips, sel, pending){
   });
   return {alloc, left: Math.max(0, left)};
 }
-function payNowHtml(g, c, pid, rest){
+// forOther: I cashed someone else out - I record the transfer they made (no payment app here).
+function payNowHtml(g, c, pid, rest, forOther){
   const key = g.id + ":" + pid;
   const open = payNowOpen.has(key);
-  if (!open) return `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">האפליקציה תחשב בסוף הערב מי מעביר למי. רוצים לשלם כבר עכשיו? <b class="pn-link">לחצו כאן</b></a></div>`;
+  if (!open) return `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">האפליקציה תחשב בסוף הערב מי מעביר למי. ${forOther ? "רוצים לרשום העברה שכבר בוצעה?" : "רוצים לשלם כבר עכשיו?"} <b class="pn-link">לחצו כאן</b></a></div>`;
   const sel = payNowSel[key] || (payNowSel[key] = {});
   const pending = payNowPending[key] || (payNowPending[key] = {});
   const recips = payNowRecipients(g, pid);
@@ -5691,7 +5680,9 @@ function payNowHtml(g, c, pid, rest){
     const disabled = isPend || (!on && left < 0.5);
     const noBit = playerNoBit(g, r.id);
     let act = "";
-    if (on) act = isPend
+    if (on && forOther) act = amt > 0
+      ? `<button type="button" class="btn btn-primary btn-sm" style="padding:4px 10px;font-size:15px;" data-pn-record="${r.id}" data-pn-pid="${pid}" data-amt="${amt}">רישום</button>` : "";
+    else if (on) act = isPend
       ? `<button type="button" class="btn btn-primary btn-sm" style="padding:4px 10px;font-size:15px;" data-pn-confirm="${r.id}" data-pn-pid="${pid}">אשר ✓</button>`
       : amt > 0 ? (noBit
         ? `<button type="button" class="btn btn-sm btn-blue pn-pb" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:15px;" data-pn-pay="${r.id}" data-pn-pid="${pid}" data-amt="${amt}"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</button>`
@@ -5703,7 +5694,7 @@ function payNowHtml(g, c, pid, rest){
     </div>`;
   }).join("");
   const total = Math.round(rest * 100) / 100;
-  const summary = left < 0.5 ? `הכול הוקצה · אחרי ההעברה לחצו "אשר" לסימון שהכסף עבר`
+  const summary = left < 0.5 ? (forOther ? `הכול הוקצה · לחצו "רישום" על כל העברה שבוצעה` : `הכול הוקצה · אחרי ההעברה לחצו "אשר" לסימון שהכסף עבר`)
     : `נשאר ₪${Math.round(left)} מתוך ₪${Math.round(total)} - בחרו עוד שחקן`;
   return `<div class="pn pn-box"><div class="pn-head"><b>למי להעביר?</b><a href="#" class="pn-link" data-pn-toggle="${pid}">ביטול</a></div>
     <div class="pn-list">${rows || `<div class="pn-empty">אין כרגע למי להעביר</div>`}</div>
@@ -10122,7 +10113,7 @@ function renderPlayerScreen(gameId){
   const myPaymentsOut = (g.playerPayments||[]).filter(pp => pp.fromPlayerId === pid);
   // Own screen, direct night, lost, others still playing and something still open to pay:
   // the "תשלום עכשיו" choice. Once the money has moved, only the "הסכום שהועבר ... נשמר" note stays.
-  const payNowEligible = cashedOut && !viewingOther && (c.settlementDefault || "direct") === "direct" && ((g.cashouts[pid]||{}).amount || 0) - buyinTotal + directPaidNet(g, pid) < -0.5 && !allCashedOutForSettlement;
+  const payNowEligible = cashedOut && (c.settlementDefault || "direct") === "direct" && ((g.cashouts[pid]||{}).amount || 0) - buyinTotal + directPaidNet(g, pid) < -0.5 && !allCashedOutForSettlement;
   const paymentNotesHtml = (myPaymentsIn.length || myPaymentsOut.length) ? `
     <div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:8px;">
       ${myPaymentsIn.map(pp => `<div class="pay-in-pill" style="background:rgba(110,231,183,.12);border:1px solid rgba(110,231,183,.45);color:#6ee7b7;border-radius:999px;padding:5px 14px;font-size:14px;font-weight:700;">${playerNameOf(pp.fromPlayerId)} ${isFemale(pp.fromPlayerId)?'העבירה':'העביר'} לך ₪${pp.amount}</div>`).join("")}
@@ -10212,7 +10203,7 @@ function renderPlayerScreen(gameId){
     } else if (payNowEligible) {
       // lost, others still playing: "תשלום עכשיו" opens the list of who to pay (or pay at
       // the end of the night, when the app says who to transfer to)
-      statusHtml = payNowHtml(g, c, pid, Math.max(0, Math.round(-stillOpenForInfo * 100) / 100));
+      statusHtml = payNowHtml(g, c, pid, Math.max(0, Math.round(-stillOpenForInfo * 100) / 100), viewingOther);
     } else if ((c.settlementDefault || "direct") === "direct" && stillOpenForInfo < -0.5) {
       // still owes (e.g. the amount was fixed after a transfer was already made): how much,
       // with the paying window one tap away
@@ -14850,6 +14841,17 @@ function attachHandlers(){
     (payNowPending[k] || (payNowPending[k] = {}))[to] = amt;
     render();
     window.location.href = target;
+  });
+  app.querySelectorAll("[data-pn-record]").forEach(el => el.onclick = async () => {
+    const k = pnKey(el), to = el.dataset.pnRecord, from = el.dataset.pnPid, gameId = nav.gameId, amt = parseFloat(el.dataset.amt);
+    if (!amt || amt <= 0) return;
+    el.disabled = true;
+    try {
+      if (USE_RELATIONAL_API) await v2AddPlayerPayment(gameId, uid(), from, to, amt);
+      else await mutateAndSave(() => { const g = getGame(gameId); if (!g.playerPayments) g.playerPayments = []; g.playerPayments.push({id: uid(), fromPlayerId: from, toPlayerId: to, amount: amt, ts: Date.now()}); });
+    } catch(e) { showAlert(saveFailedText(e)); el.disabled = false; return; }
+    if (payNowSel[k]) delete payNowSel[k][to];
+    render();
   });
   app.querySelectorAll("[data-pn-confirm]").forEach(el => el.onclick = async () => {
     const k = pnKey(el), to = el.dataset.pnConfirm, from = el.dataset.pnPid, gameId = nav.gameId;
