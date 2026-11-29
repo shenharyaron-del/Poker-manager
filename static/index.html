@@ -14972,8 +14972,13 @@ function attachHandlers(){
   app.querySelectorAll("[data-return-to-game]").forEach(el => el.onclick = () => performReturnToGame(el, el.dataset.returnToGame));
   // My own "↩ חזור למשחק" (see nameHtml): asks first - coming back drops the count I entered.
   app.querySelectorAll("[data-self-return]").forEach(el => el.onclick = async () => {
-    if (!(await showConfirm("לחזור למשחק? הספירה שהזנת תבוטל.", {okLabel: "חזרה למשחק", cancelLabel: "ביטול"}))) return;
-    await performReturnToGame(el, el.dataset.selfReturn);
+    // one question: the count is dropped, and a payment already made is kept (counted in the
+    // end-of-night transfers)
+    const gRet = getGame(nav.gameId), retId = el.dataset.selfReturn;
+    const paidSoFar = Math.round((((gRet && gRet.playerPayments) || []).filter(dp => dp.fromPlayerId === retId).reduce((t, dp) => t + dp.amount, 0)) * 100) / 100;
+    const msg = "לחזור למשחק? הספירה שהזנת תבוטל." + (paidSoFar > 0.005 ? `\nהסכום שהועבר בסך ₪${paidSoFar} נשמר ויחושב בהעברות בסוף הערב.` : "");
+    if (!(await showConfirm(msg, {okLabel: "חזרה למשחק", cancelLabel: "ביטול"}))) return;
+    await performReturnToGame(el, retId);
   });
   // Player screen's "החזרה לשולחן" for another player - a confirm step first,
   // since this is the one place an admin can send a DIFFERENT player back into an active
