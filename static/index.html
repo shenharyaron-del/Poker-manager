@@ -1314,7 +1314,7 @@ html:not(.theme-light) .res-card{background:var(--card);}
 /* "תשלום עכשיו" on the player screen: one line per player - tick, name (+ what a player who
    left still gets), the amount (not editable) and Bit / PayBox, then "אשר" once it was sent. */
 .pn{margin-top:12px;text-align:right;}
-.pn-note{font-size:18px;line-height:1.35;color:var(--muted);text-align:center;}
+.pn-note{display:block;box-sizing:border-box;font-size:18px;line-height:1.35;color:var(--text);text-align:center;background:var(--input);border:2px solid var(--gold);border-radius:14px;padding:14px;text-decoration:none;}
 .pn-link{color:var(--gold);font-weight:700;text-decoration:underline;}
 .pn-box{border:2px solid var(--gold);border-radius:14px;padding:6px 12px 10px;}
 .pn-head{display:flex;align-items:center;justify-content:space-between;min-height:40px;font-size:17px;}
@@ -5676,7 +5676,7 @@ function payNowAlloc(rest, recips, sel, pending){
 function payNowHtml(g, c, pid, rest){
   const key = g.id + ":" + pid;
   const open = payNowOpen.has(key);
-  if (!open) return `<div class="pn"><div class="pn-note">האפליקציה תחשב בסוף הערב מי מעביר למי. רוצים לשלם כבר עכשיו? <a href="#" class="pn-link" data-pn-toggle="${pid}">לחצו כאן</a></div></div>`;
+  if (!open) return `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">האפליקציה תחשב בסוף הערב מי מעביר למי. רוצים לשלם כבר עכשיו? <b class="pn-link">לחצו כאן</b></a></div>`;
   const sel = payNowSel[key] || (payNowSel[key] = {});
   const pending = payNowPending[key] || (payNowPending[key] = {});
   const recips = payNowRecipients(g, pid);
