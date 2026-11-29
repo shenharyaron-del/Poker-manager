@@ -1314,12 +1314,12 @@ html:not(.theme-light) .res-card{background:var(--card);}
 /* "תשלום עכשיו" on the player screen: one line per player - tick, name (+ what a player who
    left still gets), the amount (not editable) and Bit / PayBox, then "אשר" once it was sent. */
 .pn{margin-top:12px;text-align:right;}
-.pn-box{border:1.5px solid var(--card-b);border-radius:14px;padding:4px 12px 10px;}
-.pn-choices{display:flex;flex-direction:column;}
-.pn-choice{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;cursor:pointer;}
-.pn-choice input{width:22px;height:22px;accent-color:var(--gold);margin:0;flex:none;}
-.pn-list{margin-top:6px;border-top:1px solid var(--card-b);}
-.pn-row{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid var(--card-b);}
+.pn-note{font-size:15px;line-height:1.5;color:var(--muted);text-align:center;}
+.pn-link{color:var(--gold);font-weight:700;text-decoration:underline;}
+.pn-box{border:2px solid var(--gold);border-radius:14px;padding:6px 12px 10px;}
+.pn-head{display:flex;align-items:center;justify-content:space-between;min-height:40px;font-size:17px;}
+.pn-list{margin-top:4px;border-top:1px solid color-mix(in srgb, var(--text) 30%, transparent);}
+.pn-row{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid color-mix(in srgb, var(--text) 30%, transparent);}
 .pn-row:last-child{border-bottom:0;}
 .pn-row.off{opacity:.45;}
 .pn-row input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold);margin:0;flex:none;}
@@ -5636,7 +5636,6 @@ function payAppButtonsHtml(g, toPid, amount){
 // editable) and a Bit / PayBox button that opens the app; "אשר" then records the transfer
 // (player_payments, the same rows the results screen's "עבר" ticks use).
 let payNowOpen = new Set();   // `${gameId}:${pid}` keys whose list is open
-let payNowLater = new Set();  // keys that picked "at the end of the night"
 let payNowSel = {};           // key -> {recipientId: true}
 let payNowPending = {};       // key -> {recipientId: amount} app opened, waiting for "אשר"
 // Who can still get money from `pid` now: someone who left is listed while what they
@@ -5676,13 +5675,8 @@ function payNowAlloc(rest, recips, sel, pending){
 }
 function payNowHtml(g, c, pid, rest){
   const key = g.id + ":" + pid;
-  const open = payNowOpen.has(key), later = payNowLater.has(key);
-  // two equal choices - neither is preferred
-  const choices = `<div class="pn-choices">
-      <label class="pn-choice"><input type="checkbox" data-pn-toggle="${pid}" ${open ? "checked" : ""}><span>תשלום עכשיו</span></label>
-      <label class="pn-choice"><input type="checkbox" data-pn-later="${pid}" ${later ? "checked" : ""}><span>בסוף הערב האפליקציה תגיד לי למי להעביר</span></label>
-    </div>`;
-  if (!open) return `<div class="pn">${choices}</div>`;
+  const open = payNowOpen.has(key);
+  if (!open) return `<div class="pn"><div class="pn-note">האפליקציה תחשב בסוף הערב מי מעביר למי. רוצים לשלם כבר עכשיו? <a href="#" class="pn-link" data-pn-toggle="${pid}">לחצו כאן</a></div></div>`;
   const sel = payNowSel[key] || (payNowSel[key] = {});
   const pending = payNowPending[key] || (payNowPending[key] = {});
   const recips = payNowRecipients(g, pid);
@@ -5710,7 +5704,7 @@ function payNowHtml(g, c, pid, rest){
   const total = Math.round(rest * 100) / 100;
   const summary = left < 0.5 ? `הכול הוקצה · אחרי ההעברה לחצו "אשר" לסימון שהכסף עבר`
     : `נשאר ₪${Math.round(left)} מתוך ₪${Math.round(total)} - בחרו עוד שחקן`;
-  return `<div class="pn pn-box">${choices}
+  return `<div class="pn pn-box"><div class="pn-head"><b>תשלום עכשיו</b><a href="#" class="pn-link" data-pn-toggle="${pid}">ביטול</a></div>
     <div class="pn-list">${rows || `<div class="pn-empty">אין כרגע למי להעביר</div>`}</div>
     <div class="pn-sum">${summary}</div></div>`;
 }
@@ -14835,14 +14829,10 @@ function attachHandlers(){
   // "תשלום עכשיו" (see payNowHtml): open / close the list, tick a recipient, open the app,
   // confirm the transfer.
   const pnKey = el => nav.gameId + ":" + el.dataset.pnPid;
-  app.querySelectorAll("[data-pn-toggle]").forEach(el => el.onchange = () => {
+  app.querySelectorAll("[data-pn-toggle]").forEach(el => el.onclick = (e) => {
+    e.preventDefault();
     const k = nav.gameId + ":" + el.dataset.pnToggle;
-    if (el.checked) { payNowOpen.add(k); payNowLater.delete(k); } else payNowOpen.delete(k);
-    render();
-  });
-  app.querySelectorAll("[data-pn-later]").forEach(el => el.onchange = () => {
-    const k = nav.gameId + ":" + el.dataset.pnLater;
-    if (el.checked) { payNowLater.add(k); payNowOpen.delete(k); } else payNowLater.delete(k);
+    if (payNowOpen.has(k)) payNowOpen.delete(k); else payNowOpen.add(k);
     render();
   });
   app.querySelectorAll("[data-pn-sel]").forEach(el => el.onchange = () => {
