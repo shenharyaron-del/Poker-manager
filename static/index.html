@@ -10116,7 +10116,7 @@ function renderPlayerScreen(gameId){
   const payNowEligible = cashedOut && (c.settlementDefault || "direct") === "direct" && ((g.cashouts[pid]||{}).amount || 0) - buyinTotal + directPaidNet(g, pid) < -0.5 && !allCashedOutForSettlement;
   const paymentNotesHtml = (myPaymentsIn.length || myPaymentsOut.length) ? `
     <div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:8px;">
-      ${myPaymentsIn.map(pp => `<div class="pay-in-pill" style="background:rgba(110,231,183,.12);border:1px solid rgba(110,231,183,.45);color:#6ee7b7;border-radius:999px;padding:5px 14px;font-size:14px;font-weight:700;">${playerNameOf(pp.fromPlayerId)} ${isFemale(pp.fromPlayerId)?'העבירה':'העביר'} לך ₪${pp.amount}</div>`).join("")}
+      ${myPaymentsIn.map(pp => `<div class="pay-in-pill" style="background:rgba(110,231,183,.12);border:1px solid rgba(110,231,183,.45);color:#6ee7b7;border-radius:999px;padding:5px 14px;font-size:14px;font-weight:700;">${playerNameOf(pp.fromPlayerId)} ${isFemale(pp.fromPlayerId)?'העבירה':'העביר'} ${viewingOther ? 'ל' + playerNameOf(pid) : 'לך'} ₪${pp.amount}</div>`).join("")}
       ${myPaymentsOut.length ? `<div class="pay-out-note">הסכום שהועבר בסך ₪${Math.round(myPaymentsOut.reduce((t, pp) => t + pp.amount, 0) * 100) / 100} נשמר ויחושב בהעברות בסוף הערב</div>` : ""}
     </div>` : "";
   let cashedOutInfoHtml = "";
@@ -10566,7 +10566,7 @@ function renderPlayerScreen(gameId){
         ${actStrip}
         ${carouselHtml}
         ${carouselHtml ? "" : nameHtml}
-        ${viewingOther || cashedOut ? "" : paymentNotesHtml}
+        ${cashedOut ? "" : paymentNotesHtml}
         ${(() => {
           // Direct-settlement arrangement(s) involving this player (either side - see
           // getArrangementNotes).
