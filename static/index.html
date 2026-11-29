@@ -1314,7 +1314,7 @@ html:not(.theme-light) .res-card{background:var(--card);}
 /* "תשלום עכשיו" on the player screen: one line per player - tick, name (+ what a player who
    left still gets), the amount (not editable) and Bit / PayBox, then "אשר" once it was sent. */
 .pn{margin-top:12px;text-align:right;}
-.pn-note{font-size:15px;line-height:1.5;color:var(--muted);text-align:center;}
+.pn-note{font-size:18px;line-height:1.35;color:var(--muted);text-align:center;}
 .pn-link{color:var(--gold);font-weight:700;text-decoration:underline;}
 .pn-box{border:2px solid var(--gold);border-radius:14px;padding:6px 12px 10px;}
 .pn-head{display:flex;align-items:center;justify-content:space-between;min-height:40px;font-size:17px;}
@@ -5704,7 +5704,7 @@ function payNowHtml(g, c, pid, rest){
   const total = Math.round(rest * 100) / 100;
   const summary = left < 0.5 ? `הכול הוקצה · אחרי ההעברה לחצו "אשר" לסימון שהכסף עבר`
     : `נשאר ₪${Math.round(left)} מתוך ₪${Math.round(total)} - בחרו עוד שחקן`;
-  return `<div class="pn pn-box"><div class="pn-head"><b>תשלום עכשיו</b><a href="#" class="pn-link" data-pn-toggle="${pid}">ביטול</a></div>
+  return `<div class="pn pn-box"><div class="pn-head"><b>למי להעביר?</b><a href="#" class="pn-link" data-pn-toggle="${pid}">ביטול</a></div>
     <div class="pn-list">${rows || `<div class="pn-empty">אין כרגע למי להעביר</div>`}</div>
     <div class="pn-sum">${summary}</div></div>`;
 }
