@@ -1311,6 +1311,27 @@ html:not(.theme-light) .dp-paid-msg{color:#6ee7b7;}
 html:not(.theme-light) .res-card{background:var(--card);}
 /* me in the transfers: my name in gold */
 .res-me-name{color:var(--gold);font-weight:800;}
+/* "תשלום עכשיו" on the player screen: one line per player - tick, name (+ what a player who
+   left still gets), the amount (not editable) and Bit / PayBox, then "אשר" once it was sent. */
+.pn{margin-top:12px;text-align:right;}
+.pn-open{width:100%;min-height:46px;background:var(--gold);color:var(--gold-text);font-weight:800;font-size:17px;}
+.pn-open.on{background:transparent;color:var(--gold);border:1.5px solid var(--gold);}
+.pn-hint{font-size:13px;color:var(--muted);margin-top:8px;text-align:center;}
+.pn-list{margin-top:10px;border-top:1px solid var(--card-b);}
+.pn-row{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid var(--card-b);}
+.pn-row.off{opacity:.45;}
+.pn-row input[type=checkbox]{width:24px;height:24px;accent-color:var(--gold);margin:0;flex:none;}
+.pn-who{flex:1;min-width:0;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;}
+.pn-nm{font-size:16px;font-weight:500;overflow:hidden;text-overflow:ellipsis;}
+.pn-meta{font-size:12px;color:var(--muted);}
+.pn-val{font-weight:800;font-size:17px;color:var(--gold);min-width:52px;text-align:left;flex:none;}
+.pn-val.ok{color:#6ee7b7;text-decoration:line-through;}
+.pn-done{width:68px;flex:none;text-align:center;color:#6ee7b7;font-weight:800;font-size:15px;}
+.pn-btn{width:68px;height:44px;border:0;border-radius:10px;font-weight:800;font-size:15px;font-family:inherit;color:#fff;flex:none;}
+.pn-bit{background:#0070E0;} .pn-pb{background:#06708a;}
+.pn-conf{background:var(--gold);color:var(--gold-text);}
+.pn-sum{font-size:13px;color:var(--muted);margin-top:8px;text-align:center;}
+.pn-empty{padding:14px 0;color:var(--muted);text-align:center;font-size:15px;}
 .owe-rest{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-size:17px;flex-wrap:wrap;}
 .owe-rest b{color:#b91c1c;}
 html:not(.theme-light) .owe-rest b{color:#fda4af;}
@@ -4644,6 +4665,8 @@ function maybeOpenDirectPayAfterCashout(gameId, playerId, chips, afterResult){
     openModal({type: "nightResult", gameId, playerId, chips});
     return;
   }
+  // My own loss is paid from the player screen's "תשלום עכשיו" section, no window.
+  if (myIdentity.myPlayers && myIdentity.myPlayers[g.communityId] === playerId) return;
   const c = getCommunity(g.communityId);
   // Only for player-to-player settlement - with a group Paybox/Bit the money goes to the
   // group, so there's no "who did you pay" to ask.
@@ -5609,6 +5632,86 @@ function payAppButtonsHtml(g, toPid, amount){
       <a href="https://links.payboxapp.com" class="btn btn-blue flex1" data-copy-amount="${amt}" style="${st}"><img src="/static/paybox-icon.png" style="height:20px;width:auto;display:block;"> פייבוקס</a>
     </div>
     <div class="pay-hint">${link ? "ביט ייפתח ישר על המקבל · " : ""}הסכום (₪${amt}) יועתק - באפליקציה פשוט הדביקו</div>`;
+}
+// ---------- "תשלום עכשיו" on the player screen (direct-settlement nights) ----------
+// A player who lost can pay now, without waiting for the end-of-night settlement: the list
+// of who can still receive money, a checkbox per player, the amount filled in (not
+// editable) and a Bit / PayBox button that opens the app; "אשר" then records the transfer
+// (player_payments, the same rows the results screen's "עבר" ticks use).
+let payNowOpen = new Set();   // `${gameId}:${pid}` keys whose list is open
+let payNowSel = {};           // key -> {recipientId: true}
+let payNowPending = {};       // key -> {recipientId: amount} app opened, waiting for "אשר"
+// Who can still get money from `pid` now: someone who left is listed while what they
+// still have to receive is positive (zeroed / owing players are not); someone still at the
+// table is always listed.
+function payNowRecipients(g, pid){
+  const out = [];
+  (g.players || []).forEach(p => {
+    if (p.id === pid) return;
+    const bought = (g.buyins || []).filter(b => b.playerId === p.id).reduce((t, b) => t + (b.amount || 0), 0);
+    if (p.id in (g.cashouts || {})) {
+      const toGet = Math.round(((g.cashouts[p.id].amount || 0) - bought + directPaidNet(g, p.id)) * 100) / 100;
+      if (toGet > 0.5) out.push({id: p.id, name: p.name, left: true, toGet});
+    } else if ((g.seats || []).includes(p.id) || bought > 0) {
+      out.push({id: p.id, name: p.name, left: false, toGet: 0});
+    }
+  });
+  return out;
+}
+// Order-independent split of `rest`: players who left first (each up to what they have to
+// receive), the remainder to the ones still playing (equally between them).
+function payNowAlloc(rest, recips, sel, pending){
+  const alloc = {};
+  let left = rest;
+  Object.keys(pending).forEach(id => { alloc[id] = pending[id]; left -= pending[id]; });
+  left = Math.round(left * 100) / 100;
+  recips.filter(r => r.left && sel[r.id] && !(r.id in pending)).forEach(r => {
+    const a = Math.max(0, Math.min(left, r.toGet));
+    alloc[r.id] = a; left = Math.round((left - a) * 100) / 100;
+  });
+  const playing = recips.filter(r => !r.left && sel[r.id] && !(r.id in pending));
+  playing.forEach((r, i) => {
+    const a = i === playing.length - 1 ? left : Math.round(left / (playing.length - i));
+    alloc[r.id] = a; left = Math.round((left - a) * 100) / 100;
+  });
+  return {alloc, left: Math.max(0, left)};
+}
+function payNowHtml(g, c, pid, rest){
+  const key = g.id + ":" + pid;
+  const open = payNowOpen.has(key);
+  const toggle = `<button type="button" class="btn pn-open${open ? " on" : ""}" data-pn-toggle="${pid}">${open ? "▲ " : ""}תשלום עכשיו</button>`;
+  if (!open) return `<div class="pn">${toggle}<div class="pn-hint">או: בסוף הערב האפליקציה תגיד לך למי להעביר</div></div>`;
+  const sel = payNowSel[key] || (payNowSel[key] = {});
+  const pending = payNowPending[key] || (payNowPending[key] = {});
+  const recips = payNowRecipients(g, pid);
+  const {alloc, left} = payNowAlloc(rest, recips, sel, pending);
+  const rows = recips.map(r => {
+    const on = !!sel[r.id], isPend = r.id in pending, amt = alloc[r.id] || 0;
+    const fem = playerIsFemale(g, c, r.id);
+    const meta = r.left ? `<span class="pn-meta">(${fem ? "יצאה" : "יצא"} ₪${Math.round(r.toGet)})</span>` : "";
+    const ic = playerBitLink(g, r.id) ? bitTapIcon(15) : playerNoBit(g, r.id) ? payboxNameIcon(15) : "";
+    const disabled = isPend || (!on && left < 0.5);
+    let act = "";
+    if (on) act = isPend
+      ? `<button type="button" class="pn-btn pn-conf" data-pn-confirm="${r.id}" data-pn-pid="${pid}">אשר ✓</button>`
+      : amt > 0 ? `<button type="button" class="pn-btn ${playerNoBit(g, r.id) ? "pn-pb" : "pn-bit"}" data-pn-pay="${r.id}" data-pn-pid="${pid}" data-amt="${amt}">${playerNoBit(g, r.id) ? "פייבוקס" : "ביט"}</button>` : "";
+    return `<div class="pn-row${disabled && !isPend ? " off" : ""}">
+      <input type="checkbox" id="pn-${r.id}" data-pn-sel="${r.id}" data-pn-pid="${pid}" ${on ? "checked" : ""} ${disabled ? "disabled" : ""} aria-label="${esc(r.name)}">
+      <label for="pn-${r.id}" class="pn-who"><bdi class="pn-nm">${esc(r.name)}</bdi>${meta}${ic}</label>
+      ${on ? `<span class="pn-val">₪${amt}</span>` : ""}${act}
+    </div>`;
+  }).join("");
+  const paid = (g.playerPayments || []).filter(pp => pp.fromPlayerId === pid).map(pp => {
+    const nm = (g.players.find(p => p.id === pp.toPlayerId) || {}).name || "שחקן";
+    return `<div class="pn-row paid"><span class="pn-who"><bdi class="pn-nm">${esc(nm)}</bdi></span><span class="pn-val ok">₪${pp.amount}</span><span class="pn-done">✓ עבר</span></div>`;
+  }).join("");
+  const total = Math.round(rest * 100) / 100;
+  const summary = rest < 0.5 ? "הכול שולם ✓"
+    : left < 0.5 ? `הכול הוקצה · אחרי ההעברה לחצו "אשר" לסימון שהכסף עבר`
+    : `נשאר ₪${Math.round(left)} מתוך ₪${Math.round(total)} - בחרו עוד שחקן`;
+  return `<div class="pn">${toggle}
+    <div class="pn-list">${paid}${rows || `<div class="pn-empty">אין כרגע למי להעביר</div>`}</div>
+    <div class="pn-sum">${summary}</div></div>`;
 }
 // Copies quietly, inside the tap itself (the page is about to leave for the payment app).
 function copyQuiet(text){
@@ -10021,10 +10124,13 @@ function renderPlayerScreen(gameId){
   const playerNameOf = (id) => esc((g.players.find(pl => pl.id === id) || {}).name || "שחקן");
   const myPaymentsIn = (g.playerPayments||[]).filter(pp => pp.toPlayerId === pid);
   const myPaymentsOut = (g.playerPayments||[]).filter(pp => pp.fromPlayerId === pid);
-  const paymentNotesHtml = (myPaymentsIn.length || myPaymentsOut.length) ? `
+  // Own screen, direct night, lost, others still playing: the "תשלום עכשיו" section lists the
+  // transfers I made (instead of the pills below).
+  const payNowEligible = cashedOut && !viewingOther && (c.settlementDefault || "direct") === "direct" && ((g.cashouts[pid]||{}).amount || 0) - buyinTotal < -0.5 && !allCashedOutForSettlement;
+  const paymentNotesHtml = (myPaymentsIn.length || (myPaymentsOut.length && !payNowEligible)) ? `
     <div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:8px;">
       ${myPaymentsIn.map(pp => `<div class="pay-in-pill" style="background:rgba(110,231,183,.12);border:1px solid rgba(110,231,183,.45);color:#6ee7b7;border-radius:999px;padding:5px 14px;font-size:14px;font-weight:700;">${playerNameOf(pp.fromPlayerId)} ${isFemale(pp.fromPlayerId)?'העבירה':'העביר'} לך ₪${pp.amount}</div>`).join("")}
-      ${myPaymentsOut.map(pp => `<div style="background:rgba(233,196,106,.1);border:1px solid rgba(233,196,106,.45);color:var(--gold);border-radius:999px;padding:5px 14px;font-size:14px;font-weight:700;">✓ העברת ₪${pp.amount} ל${playerNameOf(pp.toPlayerId)}</div>`).join("")}
+      ${payNowEligible ? "" : myPaymentsOut.map(pp => `<div style="background:rgba(233,196,106,.1);border:1px solid rgba(233,196,106,.45);color:var(--gold);border-radius:999px;padding:5px 14px;font-size:14px;font-weight:700;">✓ העברת ₪${pp.amount} ל${playerNameOf(pp.toPlayerId)}</div>`).join("")}
     </div>` : "";
   let cashedOutInfoHtml = "";
   if (cashedOut) {
@@ -10081,7 +10187,7 @@ function renderPlayerScreen(gameId){
     // In direct mode, money already moved tonight counts too: someone who ended even but
     // received a transfer from another player is holding money that still has to go on.
     const stillOpenForInfo = profitForInfo + ((c.settlementDefault || "direct") === "direct" ? directPaidNet(g, pid) : 0);
-    const brokeEven = Math.abs(stillOpenForInfo) < 0.5 && !mySettlementTxns.length;
+    const brokeEven = Math.abs(stillOpenForInfo) < 0.5 && !mySettlementTxns.length && !payNowEligible;
     if (brokeEven) {
       statusHtml = "";
     } else if (c.settlementDefault === 'paybox') {
@@ -10107,6 +10213,10 @@ function renderPlayerScreen(gameId){
       ` : `<div style="margin-top:10px;font-weight:700;color:#6ee7b7;">מקבל מ-${esc(t.fromName)} ${t.amount} שח</div>`).join("");
     } else if (potOff) {
       statusHtml = "";   // the pot-off note / button below says it
+    } else if (payNowEligible) {
+      // lost, others still playing: "תשלום עכשיו" opens the list of who to pay (or pay at
+      // the end of the night, when the app says who to transfer to)
+      statusHtml = payNowHtml(g, c, pid, Math.max(0, Math.round(-stillOpenForInfo * 100) / 100));
     } else if ((c.settlementDefault || "direct") === "direct" && stillOpenForInfo < -0.5) {
       // still owes (e.g. the amount was fixed after a transfer was already made): how much,
       // with the paying window one tap away
@@ -13208,12 +13318,7 @@ function attachHandlers(){
       const myBuyinTotal = g.buyins.filter(b=>b.playerId===pid).reduce((s,b)=>s+b.amount,0);
       const myProfit = (g.cashouts[pid].amount||0) - myBuyinTotal + directPaidNet(g, pid);
       const key = `${g.id}:${pid}`;
-      if (!allOut && !g.closed && myProfit < -0.5 && !autoOpenedDirectPay.has(key)) {
-        autoOpenedDirectPay.add(key);
-        // Not over another window - after my own cash-out the result popup opens first, and
-        // closing it brings this up (see maybeOpenDirectPayAfterCashout).
-        setTimeout(() => { if (!modal) openModal({type:"directPay", gameId: g.id, fromPlayerId: pid, amount: String(Math.round(Math.abs(myProfit)*100)/100)}); }, 0);
-      }
+      // (my own loss is paid from the player screen's "תשלום עכשיו" section - no window)
     }
     // Seated with nothing bought in (the entry window was left unanswered - app closed,
     // or whoever seated me never picked an amount): ask again whenever the table is open.
@@ -14726,6 +14831,42 @@ function attachHandlers(){
     maybeOpenDirectPayAfterCashout(gameId, pid, rounded, true);
   });
   // "נשאר לך להעביר עוד ₪X" on the after-leaving screen: the paying window for the rest
+  // "תשלום עכשיו" (see payNowHtml): open / close the list, tick a recipient, open the app,
+  // confirm the transfer.
+  const pnKey = el => nav.gameId + ":" + el.dataset.pnPid;
+  app.querySelectorAll("[data-pn-toggle]").forEach(el => el.onclick = () => {
+    const k = nav.gameId + ":" + el.dataset.pnToggle;
+    if (payNowOpen.has(k)) payNowOpen.delete(k); else payNowOpen.add(k);
+    render();
+  });
+  app.querySelectorAll("[data-pn-sel]").forEach(el => el.onchange = () => {
+    const k = pnKey(el), sel = payNowSel[k] || (payNowSel[k] = {});
+    if (el.checked) sel[el.dataset.pnSel] = true; else delete sel[el.dataset.pnSel];
+    render();
+  });
+  app.querySelectorAll("[data-pn-pay]").forEach(el => el.onclick = () => {
+    const k = pnKey(el), to = el.dataset.pnPay, amt = parseFloat(el.dataset.amt);
+    if (!amt || amt <= 0) return;
+    const g = getGame(nav.gameId);
+    copyQuiet(String(Math.round(amt * 100) / 100));
+    const target = el.classList.contains("pn-pb") ? "https://links.payboxapp.com" : (playerBitLink(g, to) || "bit://");
+    (payNowPending[k] || (payNowPending[k] = {}))[to] = amt;
+    render();
+    window.location.href = target;
+  });
+  app.querySelectorAll("[data-pn-confirm]").forEach(el => el.onclick = async () => {
+    const k = pnKey(el), to = el.dataset.pnConfirm, from = el.dataset.pnPid, gameId = nav.gameId;
+    const amt = (payNowPending[k] || {})[to];
+    if (!amt) return;
+    el.disabled = true;
+    try {
+      if (USE_RELATIONAL_API) await v2AddPlayerPayment(gameId, uid(), from, to, amt);
+      else await mutateAndSave(() => { const g = getGame(gameId); if (!g.playerPayments) g.playerPayments = []; g.playerPayments.push({id: uid(), fromPlayerId: from, toPlayerId: to, amount: amt, ts: Date.now()}); });
+    } catch(e) { showAlert(saveFailedText(e)); el.disabled = false; return; }
+    delete payNowPending[k][to];
+    if (payNowSel[k]) delete payNowSel[k][to];
+    render();
+  });
   app.querySelectorAll("[data-pay-rest]").forEach(el => el.onclick = () => {
     openModal({type: "directPay", gameId: nav.gameId, fromPlayerId: el.dataset.payRest, amount: el.dataset.amount});
   });
