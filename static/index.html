@@ -1313,6 +1313,7 @@ html:not(.theme-light) .res-card{background:var(--card);}
 .res-me-name{color:var(--gold);font-weight:800;}
 /* "תשלום עכשיו" on the player screen: one line per player - tick, name (+ what a player who
    left still gets), the amount (not editable) and Bit / PayBox, then "אשר" once it was sent. */
+.pay-out-note{color:var(--gold);font-size:15px;font-weight:700;text-align:center;line-height:1.4;}
 .pn{margin-top:12px;text-align:right;}
 .pn-note{display:block;box-sizing:border-box;font-size:18px;line-height:1.35;color:var(--text);text-align:center;background:var(--input);border:2px solid var(--gold);border-radius:14px;padding:14px;text-decoration:none;}
 .pn-link{color:var(--gold);font-weight:700;text-decoration:underline;}
@@ -10120,12 +10121,12 @@ function renderPlayerScreen(gameId){
   const myPaymentsIn = (g.playerPayments||[]).filter(pp => pp.toPlayerId === pid);
   const myPaymentsOut = (g.playerPayments||[]).filter(pp => pp.fromPlayerId === pid);
   // Own screen, direct night, lost, others still playing and something still open to pay:
-  // the "תשלום עכשיו" choice. Once the money has moved, only the "✓ העברת ₪X ל..." notes stay.
+  // the "תשלום עכשיו" choice. Once the money has moved, only the "הסכום שהועבר ... נשמר" note stays.
   const payNowEligible = cashedOut && !viewingOther && (c.settlementDefault || "direct") === "direct" && ((g.cashouts[pid]||{}).amount || 0) - buyinTotal + directPaidNet(g, pid) < -0.5 && !allCashedOutForSettlement;
   const paymentNotesHtml = (myPaymentsIn.length || myPaymentsOut.length) ? `
     <div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:8px;">
       ${myPaymentsIn.map(pp => `<div class="pay-in-pill" style="background:rgba(110,231,183,.12);border:1px solid rgba(110,231,183,.45);color:#6ee7b7;border-radius:999px;padding:5px 14px;font-size:14px;font-weight:700;">${playerNameOf(pp.fromPlayerId)} ${isFemale(pp.fromPlayerId)?'העבירה':'העביר'} לך ₪${pp.amount}</div>`).join("")}
-      ${myPaymentsOut.map(pp => `<div style="background:rgba(233,196,106,.1);border:1px solid rgba(233,196,106,.45);color:var(--gold);border-radius:999px;padding:5px 14px;font-size:14px;font-weight:700;">✓ העברת ₪${pp.amount} ל${playerNameOf(pp.toPlayerId)}</div>`).join("")}
+      ${myPaymentsOut.length ? `<div class="pay-out-note">הסכום שהועבר בסך ₪${Math.round(myPaymentsOut.reduce((t, pp) => t + pp.amount, 0) * 100) / 100} נשמר ויחושב בהעברות בסוף הערב</div>` : ""}
     </div>` : "";
   let cashedOutInfoHtml = "";
   if (cashedOut) {
@@ -14944,13 +14945,8 @@ function attachHandlers(){
 
   const performReturnToGame = async (el, playerId) => {
     const g = getGame(nav.gameId);
-    const paidPaybox = (g.payboxPayments||[]).filter(pp=>pp.playerId===playerId).reduce((s,pp)=>s+pp.amount,0);
-    const paidDirect = (g.playerPayments||[]).filter(dp=>dp.fromPlayerId===playerId).reduce((s,dp)=>s+dp.amount,0);
-    const totalPaid = paidPaybox + paidDirect;
-    if (totalPaid > 0.005) {
-      openModal({type:"returnToGamePayment", gameId: nav.gameId, playerId, paidAmount: Math.round(totalPaid*100)/100});
-      return;
-    }
+    // payments already made are always kept (no reset / keep question): they count in the
+    // end-of-night transfers
     el.disabled = true;
     // back in the game with a clean chip count (0), not their old cashout amount - the
     // buy-ins they already had are untouched either way (cashing out never deletes them),
