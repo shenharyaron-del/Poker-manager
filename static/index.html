@@ -14976,7 +14976,9 @@ function attachHandlers(){
     // end-of-night transfers)
     const gRet = getGame(nav.gameId), retId = el.dataset.selfReturn;
     const paidSoFar = Math.round((((gRet && gRet.playerPayments) || []).filter(dp => dp.fromPlayerId === retId).reduce((t, dp) => t + dp.amount, 0)) * 100) / 100;
-    const msg = "לחזור למשחק? הספירה שהזנת תבוטל." + (paidSoFar > 0.005 ? `\nהסכום שהועבר בסך ₪${paidSoFar} נשמר ויחושב בהעברות בסוף הערב.` : "");
+    // entered 0 chips: there is no count to drop, so that part isn't said
+    const hadCount = (((gRet && gRet.cashouts && gRet.cashouts[retId]) || {}).amount || 0) > 0;
+    const msg = "לחזור למשחק?" + (hadCount ? " הספירה שהזנת תבוטל." : "") + (paidSoFar > 0.005 ? `\nהסכום שהועבר בסך ₪${paidSoFar} נשמר ויחושב בהעברות בסוף הערב.` : "");
     if (!(await showConfirm(msg, {okLabel: "חזרה למשחק", cancelLabel: "ביטול"}))) return;
     await performReturnToGame(el, retId);
   });
