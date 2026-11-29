@@ -1317,6 +1317,7 @@ html:not(.theme-light) .res-card{background:var(--card);}
 .tf-row{display:flex;align-items:center;gap:10px;min-height:36px;}
 .tf-t{font-size:13px;color:var(--muted);min-width:42px;}
 .tf-n{flex:1;}
+.tf-note{font-size:13px;color:var(--muted);margin-top:6px;text-align:center;}
 .pay-out-note{color:var(--gold);font-size:15px;font-weight:700;text-align:center;line-height:1.4;}
 .pn{margin-top:12px;text-align:right;}
 .pn-note{display:block;box-sizing:border-box;font-size:18px;line-height:1.35;color:var(--text);text-align:center;background:var(--input);border:2px solid var(--gold);border-radius:14px;padding:14px;text-decoration:none;}
@@ -10118,22 +10119,21 @@ function renderPlayerScreen(gameId){
   // Own screen, direct night, lost, others still playing and something still open to pay:
   // the "תשלום עכשיו" choice. Once the money has moved, only the "הסכום שהועבר ... נשמר" note stays.
   const payNowEligible = cashedOut && (c.settlementDefault || "direct") === "direct" && ((g.cashouts[pid]||{}).amount || 0) - buyinTotal + directPaidNet(g, pid) < -0.5 && !allCashedOutForSettlement;
-  const paymentNotesHtml = myPaymentsOut.length ? `
-    <div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:8px;">
-      ${myPaymentsOut.length ? `<div class="pay-out-note">הסכום שהועבר בסך ₪${Math.round(myPaymentsOut.reduce((t, pp) => t + pp.amount, 0) * 100) / 100} נשמר ויחושב בהעברות בסוף הערב</div>` : ""}
-    </div>` : "";
+  const paymentNotesHtml = "";   // (the transfers list below says it all)
   // Every transfer recorded to or from this player tonight, in time order, shown above the
   // rebuy / end-of-night frames whatever state the player is in (playing, out, back again).
   const transferRows = [
     ...myPaymentsIn.map(pp => ({pp, dir: "in"})),
     ...myPaymentsOut.map(pp => ({pp, dir: "out"})),
-  ].sort((a, b) => (a.pp.ts || 0) - (b.pp.ts || 0)).map(({pp, dir}) => {
-    const text = viewingOther
-      ? `<bdi>${playerNameOf(pp.fromPlayerId)}</bdi> ${isFemale(pp.fromPlayerId) ? "העבירה" : "העביר"} ל<bdi>${playerNameOf(pp.toPlayerId)}</bdi>`
-      : dir === "out" ? `העברת ל<bdi>${playerNameOf(pp.toPlayerId)}</bdi>` : `קיבלת מ<bdi>${playerNameOf(pp.fromPlayerId)}</bdi>`;
-    return `<div class="tf-row"><span class="tf-t">${pp.ts ? fmtTime(pp.ts) : ""}</span><span class="tf-n">${text}</span><b style="color:${dir === "in" && !viewingOther ? "#6ee7b7" : "var(--gold)"};">₪${pp.amount}</b></div>`;
+  ].sort((a, b) => (a.pp.ts || 0) - (b.pp.ts || 0)).map(({pp}) => {
+    // one wording for both directions: "{who} העביר {amount} שח ל{whom}" - "אתה/את העברת" when it
+    // was me, "לך" when it came to me
+    const meId = myPlayerId;
+    const from = pp.fromPlayerId === meId ? g2("אתה העברת", "את העברת") : `<bdi>${playerNameOf(pp.fromPlayerId)}</bdi> ${isFemale(pp.fromPlayerId) ? "העבירה" : "העביר"}`;
+    const to = pp.toPlayerId === meId ? "לך" : `ל<bdi>${playerNameOf(pp.toPlayerId)}</bdi>`;
+    return `<div class="tf-row"><span class="tf-t">${pp.ts ? fmtTime(pp.ts) : ""}</span><span class="tf-n">${from} <b>${pp.amount} שח</b> ${to}</span></div>`;
   }).join("");
-  const transfersFrameHtml = transferRows ? `<fieldset class="leave-frame tf-frame"><legend>העברות</legend>${transferRows}</fieldset>` : "";
+  const transfersFrameHtml = transferRows ? `<fieldset class="leave-frame tf-frame"><legend>העברות</legend>${transferRows}<div class="tf-note">ההעברות נשמרות ויחושבו בסוף הערב</div></fieldset>` : "";
   let cashedOutInfoHtml = "";
   if (cashedOut) {
     const finalChipsForInfo = (g.cashouts[pid]||{}).amount || 0;
@@ -10591,9 +10591,9 @@ function renderPlayerScreen(gameId){
         })()}
         ${cashedOutInfoHtml}
       </div>
-      ${transfersFrameHtml}
       ${(cashedOut || armed || notStarted) ? "" : canHandleMoney(g) ? `<fieldset class="leave-frame rb-frame"><legend>ריביי${forName}</legend>${rebuyHtml}</fieldset>`
         : `<div class="tr-note">הריביי אצל <b><bdi>${esc(tableShortName(g, gameTreasurer(g)))}</bdi></b> - ${playerIsFemale(g, c, gameTreasurer(g)) ? "גיזברית" : "גיזבר"} הערב</div>`}
+      ${transfersFrameHtml}
       ${(cashedOut || (notStarted && !armed) || !canEndNightFor(g, pid)) ? "" : `<fieldset class="leave-frame lv-frame${armed?' lv-frame-top':''}">${leaveHtml}</fieldset>`}
       ${adminPlayerActions}
       ${(showClosedToggle && !notStarted) ? `<div class="night-closed-row" style="display:flex;justify-content:center;margin-top:0;flex-shrink:0;"><label class="night-closed-toggle" data-toggle-end-night="${g.id}"><input type="checkbox" ${g.closed?'checked':''} onclick="return false;"><span>ערב סגור</span></label></div>` : ""}
