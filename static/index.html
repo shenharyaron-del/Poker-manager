@@ -1313,6 +1313,10 @@ html:not(.theme-light) .res-card{background:var(--card);}
 .res-me-name{color:var(--gold);font-weight:800;}
 /* "תשלום עכשיו" on the player screen: one line per player - tick, name (+ what a player who
    left still gets), the amount (not editable) and Bit / PayBox, then "אשר" once it was sent. */
+.tf-frame{text-align:right;font-size:16px;margin-top:6px;}
+.tf-row{display:flex;align-items:center;gap:10px;min-height:36px;}
+.tf-t{font-size:13px;color:var(--muted);min-width:42px;}
+.tf-n{flex:1;}
 .pay-out-note{color:var(--gold);font-size:15px;font-weight:700;text-align:center;line-height:1.4;}
 .pn{margin-top:12px;text-align:right;}
 .pn-note{display:block;box-sizing:border-box;font-size:18px;line-height:1.35;color:var(--text);text-align:center;background:var(--input);border:2px solid var(--gold);border-radius:14px;padding:14px;text-decoration:none;}
@@ -10114,11 +10118,22 @@ function renderPlayerScreen(gameId){
   // Own screen, direct night, lost, others still playing and something still open to pay:
   // the "תשלום עכשיו" choice. Once the money has moved, only the "הסכום שהועבר ... נשמר" note stays.
   const payNowEligible = cashedOut && (c.settlementDefault || "direct") === "direct" && ((g.cashouts[pid]||{}).amount || 0) - buyinTotal + directPaidNet(g, pid) < -0.5 && !allCashedOutForSettlement;
-  const paymentNotesHtml = (myPaymentsIn.length || myPaymentsOut.length) ? `
+  const paymentNotesHtml = myPaymentsOut.length ? `
     <div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:8px;">
-      ${myPaymentsIn.map(pp => `<div class="pay-in-pill" style="background:rgba(110,231,183,.12);border:1px solid rgba(110,231,183,.45);color:#6ee7b7;border-radius:999px;padding:5px 14px;font-size:14px;font-weight:700;">${playerNameOf(pp.fromPlayerId)} ${isFemale(pp.fromPlayerId)?'העבירה':'העביר'} ${viewingOther ? 'ל' + playerNameOf(pid) : 'לך'} ₪${pp.amount}</div>`).join("")}
       ${myPaymentsOut.length ? `<div class="pay-out-note">הסכום שהועבר בסך ₪${Math.round(myPaymentsOut.reduce((t, pp) => t + pp.amount, 0) * 100) / 100} נשמר ויחושב בהעברות בסוף הערב</div>` : ""}
     </div>` : "";
+  // Every transfer recorded to or from this player tonight, in time order, shown above the
+  // rebuy / end-of-night frames whatever state the player is in (playing, out, back again).
+  const transferRows = [
+    ...myPaymentsIn.map(pp => ({pp, dir: "in"})),
+    ...myPaymentsOut.map(pp => ({pp, dir: "out"})),
+  ].sort((a, b) => (a.pp.ts || 0) - (b.pp.ts || 0)).map(({pp, dir}) => {
+    const text = viewingOther
+      ? `<bdi>${playerNameOf(pp.fromPlayerId)}</bdi> ${isFemale(pp.fromPlayerId) ? "העבירה" : "העביר"} ל<bdi>${playerNameOf(pp.toPlayerId)}</bdi>`
+      : dir === "out" ? `העברת ל<bdi>${playerNameOf(pp.toPlayerId)}</bdi>` : `קיבלת מ<bdi>${playerNameOf(pp.fromPlayerId)}</bdi>`;
+    return `<div class="tf-row"><span class="tf-t">${pp.ts ? fmtTime(pp.ts) : ""}</span><span class="tf-n">${text}</span><b style="color:${dir === "in" && !viewingOther ? "#6ee7b7" : "var(--gold)"};">₪${pp.amount}</b></div>`;
+  }).join("");
+  const transfersFrameHtml = transferRows ? `<fieldset class="leave-frame tf-frame"><legend>העברות</legend>${transferRows}</fieldset>` : "";
   let cashedOutInfoHtml = "";
   if (cashedOut) {
     const finalChipsForInfo = (g.cashouts[pid]||{}).amount || 0;
@@ -10576,6 +10591,7 @@ function renderPlayerScreen(gameId){
         })()}
         ${cashedOutInfoHtml}
       </div>
+      ${transfersFrameHtml}
       ${(cashedOut || armed || notStarted) ? "" : canHandleMoney(g) ? `<fieldset class="leave-frame rb-frame"><legend>ריביי${forName}</legend>${rebuyHtml}</fieldset>`
         : `<div class="tr-note">הריביי אצל <b><bdi>${esc(tableShortName(g, gameTreasurer(g)))}</bdi></b> - ${playerIsFemale(g, c, gameTreasurer(g)) ? "גיזברית" : "גיזבר"} הערב</div>`}
       ${(cashedOut || (notStarted && !armed) || !canEndNightFor(g, pid)) ? "" : `<fieldset class="leave-frame lv-frame${armed?' lv-frame-top':''}">${leaveHtml}</fieldset>`}
