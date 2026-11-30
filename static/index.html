@@ -4736,8 +4736,10 @@ function tryUnlockAudioForIOS(){
 }
 document.addEventListener("pointerdown", tryUnlockAudioForIOS, {once: true});
 function getBuyinAmounts(c){
-  return (c && Array.isArray(c.buyinAmounts) && c.buyinAmounts.length === 3) ? c.buyinAmounts : DEFAULT_BUYIN_AMOUNTS;
+  return (c && Array.isArray(c.buyinAmounts) && c.buyinAmounts.length >= 1 && c.buyinAmounts.length <= 3) ? c.buyinAmounts : DEFAULT_BUYIN_AMOUNTS;
 }
+// Do the rebuy buttons also offer "אחר" (any amount)? Yes unless the club turned it off.
+function buyinAllowsOther(c){ return !(c && c.buyinAllowOther === false); }
 // Community-level admin (the admin screen's own gate, and full table-admin rights in
 // every game under this community - see isTableAdmin below) - the community's creator
 // always has this, even before any roster row is ever marked, same as isTableAdmin's own
@@ -6525,6 +6527,8 @@ function captureSetupDraft(){
   } else if (tab === "buyins") {
     setupDraft.buyins = Array.from(document.querySelectorAll("[data-buyin-amount-input]"))
       .sort((a,b) => parseInt(a.dataset.buyinAmountInput) - parseInt(b.dataset.buyinAmountInput)).map(el => el.value);
+    const otherEl = q("[data-buyin-other]");
+    if (otherEl) setupDraft.buyinOther = otherEl.checked;
   } else {
     const grab = (nameAttr, linkAttr) => {
       const out = {};
@@ -6675,13 +6679,15 @@ function validateSetupBuyins(buyins){
   if (!amounts.every((v, i) => i === 0 || v > amounts[i-1])) return "כל סכום חייב להיות גדול מהסכום שלפניו (לדוגמה: 50, 80, 100).";
   return null;
 }
-async function saveSetupBuyins(communityId, buyins){
+async function saveSetupBuyins(communityId, buyins, allowOther){
   const buyinAmounts = buyins.map(v => parseFloat(v));
+  const buyinAllowOther = allowOther !== false;
   if (USE_RELATIONAL_API) {
-    try { await v2UpdateCommunity(communityId, {buyinAmounts}); }
+    try { await v2UpdateCommunity(communityId, {buyinAmounts, buyinAllowOther}); }
     catch(e) { showAlert(setupSaveErrorText(e, "buyins")); return false; }
   } else {
     getCommunity(communityId).buyinAmounts = buyinAmounts;
+    getCommunity(communityId).buyinAllowOther = buyinAllowOther;
     saveState();
   }
   return true;
@@ -6709,7 +6715,7 @@ async function saveAllSetup(andClose){
   btns.forEach(b => b.disabled = true);
   const pressed = document.querySelector("[data-setup-save]");
   if (pressed) showButtonLoading(pressed);
-  const steps = [["chips", () => saveSetupChips(cid, d.chips)], ["payments", () => saveSetupPayments(cid, d.payments)], ["buyins", () => saveSetupBuyins(cid, d.buyins)]];
+  const steps = [["chips", () => saveSetupChips(cid, d.chips)], ["payments", () => saveSetupPayments(cid, d.payments)], ["buyins", () => saveSetupBuyins(cid, d.buyins, d.buyinOther)]];
   for (const [tab, run] of steps) {
     if (!d.dirty.has(tab) || !d[tab]) { d.dirty.delete(tab); continue; }
     let ok = false;
@@ -10285,13 +10291,14 @@ function renderPlayerScreen(gameId){
   // ריביי לירון" (a Hebrew name takes the ל directly, any other "ל-Amir").
   const rbName = p ? tableShortName(g, pid) : "";
   const forName = rbName ? ` ${/^[\u0590-\u05FF]/.test(rbName) ? "ל" : "ל-"}<bdi>${esc(rbName)}</bdi>` : "";
-  const picked = rebuyPick[pickKey] !== undefined ? rebuyPick[pickKey] : amounts[0];
+  const allowOther = buyinAllowsOther(c);
+  const picked = (rebuyPick[pickKey] !== undefined && (allowOther || rebuyPick[pickKey] !== 'other')) ? rebuyPick[pickKey] : amounts[0];
   // No rebuys before "תחילת משחק" - only the entry amount counts until the game starts.
   const rebuyLocked = buyinPending || notStarted;
   const rebuyHtml = `
-    <div class="rb-chips">
+    <div class="rb-chips"${amounts.length + (allowOther ? 1 : 0) < 3 ? ' style="justify-content:center;gap:16px;"' : ""}>
       ${amounts.map((v, i) => `<button class="rb-chip rb-c${i}" data-rb-pick="${v}" ${rebuyLocked?'disabled':''}><span>₪${v}</span></button>`).join("")}
-      <button class="rb-chip${picked==='other'?' on':''}" data-rb-pick="other" ${rebuyLocked?'disabled':''}><span>אחר</span></button>
+      ${allowOther ? `<button class="rb-chip${picked==='other'?' on':''}" data-rb-pick="other" ${rebuyLocked?'disabled':''}><span>אחר</span></button>` : ""}
     </div>
     ${picked === 'other' ? `
     <div class="rb-other-row" style="display:flex;gap:8px;margin-top:12px;">
@@ -12856,10 +12863,20 @@ function renderModal(m){
       ${setupTabsHtml(m.communityId, "buyins")}
       <p style="color:var(--muted);font-size:16px;margin:0 0 14px;">הגדרת סכומי הריביי וסכום הכניסה לשולחן.</p>
       <div class="section-title" style="padding:0;margin:0 0 6px;">ריביי</div>
-      <p style="color:var(--muted);font-size:16px;margin:0 0 10px;">3 הסכומים שיוצגו בכל כפתורי הריביי באפליקציה - כל אחד חייב להיות גדול מהקודם לו.</p>
-      <div style="display:flex;gap:8px;margin-bottom:6px;">
-        ${getBuyinAmounts(c).map((v,i) => `<input type="number" inputmode="numeric" data-buyin-amount-input="${i}" value="${esc(String(setupDraft && setupDraft.communityId === m.communityId && setupDraft.buyins && setupDraft.buyins[i] !== undefined ? setupDraft.buyins[i] : v))}" style="flex:1;text-align:center;">`).join("")}
-      </div>
+      <p style="color:var(--muted);font-size:16px;margin:0 0 10px;">הסכומים שיוצגו בכפתורי הריביי באפליקציה (אחד עד שלושה) - כל אחד חייב להיות גדול מהקודם לו.</p>
+      ${(() => {
+        const dr = setupDraft && setupDraft.communityId === m.communityId ? setupDraft : null;
+        const amts = (dr && dr.buyins) ? dr.buyins : getBuyinAmounts(c);
+        const other = (dr && dr.buyinOther !== undefined) ? dr.buyinOther : buyinAllowsOther(c);
+        return `<div style="display:flex;gap:8px;margin-bottom:6px;align-items:center;">
+          ${amts.map((v, i) => `<div style="flex:1;display:flex;flex-direction:column;gap:4px;align-items:stretch;min-width:0;">
+            <input type="number" inputmode="numeric" data-buyin-amount-input="${i}" value="${esc(String(v))}" style="text-align:center;">
+            <button type="button" class="btn btn-ghost btn-sm" data-buyin-remove="${i}" ${amts.length <= 1 ? "disabled" : ""} aria-label="הסרת הסכום">הסר</button>
+          </div>`).join("")}
+          ${amts.length < 3 ? `<button type="button" class="btn btn-ghost btn-sm" data-buyin-add style="align-self:flex-start;height:44px;">+ סכום</button>` : ""}
+        </div>
+        <label class="checkbox-row" style="cursor:pointer;margin:10px 0 6px;"><input type="checkbox" data-buyin-other ${other ? "checked" : ""}><span class="flex1">לאפשר גם "אחר" (כל סכום) בריביי</span></label>`;
+      })()}
       <p style="color:var(--muted);font-size:15px;margin:0 0 18px;">סכום הכניסה לשולחן הוא הסכום הימני (הראשון).</p>
     `;
   } else if (m.type === "pickSeat") {
@@ -14031,6 +14048,20 @@ function attachHandlers(){
       setupModalEl.addEventListener("input", markSetupDirty);
       setupModalEl.addEventListener("change", markSetupDirty);
     }
+  }
+  // Rebuy amounts (club setup): remove one / add one (1 to 3 stay)
+  if (modal && modal.type === "buyinSetup") {
+    const mutateBuyins = (fn) => {
+      markSetupDirty(); captureSetupDraft();
+      const d = ensureSetupDraft(modal.communityId);
+      d.buyins = fn(d.buyins || getBuyinAmounts(getCommunity(modal.communityId)).map(String));
+      render();
+    };
+    app.querySelectorAll("[data-buyin-remove]").forEach(el => el.onclick = () => mutateBuyins(list => list.length > 1 ? list.filter((_, i) => i !== parseInt(el.dataset.buyinRemove)) : list));
+    app.querySelectorAll("[data-buyin-add]").forEach(el => el.onclick = () => mutateBuyins(list => {
+      const last = parseFloat(list[list.length - 1]) || 0;
+      return list.length < 3 ? [...list, String(last + 50)] : list;
+    }));
   }
   const newCommunityBtn = app.querySelector("[data-new-community]");
   if (newCommunityBtn) newCommunityBtn.onclick = () => openModal({type:"newCommunity"});

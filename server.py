@@ -258,6 +258,8 @@ _INIT_STATEMENTS = (
     # "אחר" for anything else) - NULL means "use the app default" (client-side
     # DEFAULT_BUYIN_AMOUNTS), so existing communities don't need a migration/backfill.
     "ALTER TABLE communities ADD COLUMN IF NOT EXISTS buyin_amounts JSONB",
+    # Whether the rebuy buttons also offer "אחר" (any amount). NULL = yes (the old behaviour).
+    "ALTER TABLE communities ADD COLUMN IF NOT EXISTS buyin_allow_other BOOLEAN",
     # Who actually tapped the button for this buy-in, when it differs from the player it's
     # for (an admin buying in on someone else's behalf from the admin screen) - NULL for
     # the common case (a player buying in for themselves), matching game_events' own
@@ -1097,7 +1099,7 @@ def _num(x):
 def _row_to_community(row):
     (cid, name, created_by, created_by_name, chip_ratio, active_paybox_link_id,
      settlement_default, updated_at, last_participants, buyin_amounts, active_bit_link_id,
-     created_at, tournament_settings) = row
+     created_at, tournament_settings, buyin_allow_other) = row
     return {
         "id": cid, "name": name, "createdBy": _pub(created_by), "createdByName": created_by_name,
         "chipRatio": _num(chip_ratio), "activePayboxLinkId": active_paybox_link_id,
@@ -1106,6 +1108,7 @@ def _row_to_community(row):
         "updatedAt": updated_at.isoformat() if updated_at else None,
         "lastParticipants": last_participants,
         "buyinAmounts": buyin_amounts,
+        "buyinAllowOther": buyin_allow_other is not False,
         "createdAt": created_at.isoformat() if created_at else None,
         "tournamentSettings": tournament_settings,
     }
@@ -1557,7 +1560,7 @@ def v2_list_communities():
             cur.execute(
                 "SELECT id, name, created_by, created_by_name, chip_ratio, active_paybox_link_id, "
                 "settlement_default, updated_at, last_participants, buyin_amounts, active_bit_link_id, "
-                "created_at, tournament_settings FROM communities ORDER BY name"
+                "created_at, tournament_settings, buyin_allow_other FROM communities ORDER BY name"
             )
             communities = [_row_to_community(r) for r in cur.fetchall()]
             if visible is not None:
@@ -2025,6 +2028,8 @@ def v2_update_community(community_id):
                 or not all(_valid_amount(a) for a in amounts)
                 or any(amounts[i] <= amounts[i - 1] for i in range(1, len(amounts)))):
             return jsonify({"error": "buyinAmounts must be ascending positive numbers"}), 400
+    if "buyinAllowOther" in body and not isinstance(body["buyinAllowOther"], bool):
+        return jsonify({"error": "buyinAllowOther must be true or false"}), 400
     if "tournamentSettings" in body and body["tournamentSettings"] is not None:
         ts = body["tournamentSettings"]
         if not isinstance(ts, dict) or len(json.dumps(ts)) > 20000:
@@ -2047,6 +2052,8 @@ def v2_update_community(community_id):
         fields.append("created_by_name = %s"); params.append(str(body.get("createdByName") or "")[:80] or None)
     if "buyinAmounts" in body:
         fields.append("buyin_amounts = %s"); params.append(Json(body["buyinAmounts"]) if body["buyinAmounts"] is not None else None)
+    if "buyinAllowOther" in body:
+        fields.append("buyin_allow_other = %s"); params.append(body["buyinAllowOther"])
     if "tournamentSettings" in body:
         fields.append("tournament_settings = %s"); params.append(Json(body["tournamentSettings"]) if body["tournamentSettings"] is not None else None)
     if not fields:
@@ -2103,17 +2110,17 @@ def v2_duplicate_community(community_id):
     with get_db() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT created_by, created_by_name, chip_ratio, buyin_amounts FROM communities WHERE id = %s",
+                "SELECT created_by, created_by_name, chip_ratio, buyin_amounts, buyin_allow_other FROM communities WHERE id = %s",
                 (community_id,),
             )
             src = cur.fetchone()
             if not src:
                 return jsonify({"error": "source community not found"}), 404
-            created_by, created_by_name, chip_ratio, buyin_amounts = src
+            created_by, created_by_name, chip_ratio, buyin_amounts, buyin_allow_other = src
             cur.execute(
-                "INSERT INTO communities (id, name, created_by, created_by_name, chip_ratio, buyin_amounts) "
-                "VALUES (%s,%s,%s,%s,%s,%s)",
-                (new_id, new_name, created_by, created_by_name, chip_ratio, Json(buyin_amounts) if buyin_amounts is not None else None),
+                "INSERT INTO communities (id, name, created_by, created_by_name, chip_ratio, buyin_amounts, buyin_allow_other) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                (new_id, new_name, created_by, created_by_name, chip_ratio, Json(buyin_amounts) if buyin_amounts is not None else None, buyin_allow_other),
             )
 
             cur.execute(
