@@ -2310,6 +2310,9 @@ html.theme-light.theme-sand [data-share-app]{background:#fff!important;color:#6b
 /* ===== Blue theme, light version (sky-blue page, dark text, blue accents - no loud yellow / orange) ===== */
 html.theme-light.theme-blue{--bg1:#d6ecf7;--bg2:#bfdff0;--card:#f4fafd;--card-b:#b9d7e8;--input:#ffffff;--input-b:#a9cde2;--text:#0e2633;--muted:#3d6a80;--muted2:#3d6a80;--gold:#2f7fa8;--gold-text:#ffffff;--frame-c:#2f7fa8;}
 html.theme-light.theme-blue :is(.card,.modal,.roster-row,.card[data-new-community],.custom-confirm-box,.custom-alert-box,.overlay-fullscreen .modal){--muted:#3d6a80;--gold:#2f7fa8;--gold-text:#fff;--frame-c:#2f7fa8;}
+/* results-screen payment ticks: in the light-blue theme --gold is blue, so the "paid" (black) tick looked like the "received" (blue) one */
+html.theme-light.theme-blue input[data-result-player-payment-toggle][data-state="paid"]{accent-color:#111!important;}
+html.theme-light.theme-blue input[data-result-player-payment-toggle][data-state="confirmed"]{accent-color:#1d4ed8!important;}
 html.theme-light.theme-blue body,html.theme-light.theme-blue .lux-page,html.theme-light.theme-blue .lux-page.pp-other{background:linear-gradient(#d6ecf7,#bfdff0)!important;}
 html.theme-light.theme-blue .nav-bar{background:#c4e2f2;}
 html.theme-light.theme-blue :is(.pp-car,.rb-frame,.lv-frame,.leave-frame,.stats-frame){background:rgba(255,255,255,.55);box-shadow:0 2px 10px rgba(20,70,100,.08);}
