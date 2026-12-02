@@ -13766,7 +13766,9 @@ function attachHandlers(){
         if (USE_RELATIONAL_API) await v2ConfirmPlayerPayment(gameId, paymentId, true);
         else await mutateAndSave(() => { const x = (getGame(gameId).playerPayments || []).find(y => y.id === paymentId); if (x) x.confirmed = true; });
       } else if (state === "confirmed") {
-        // blue -> empty
+        // blue -> empty: this DELETES the recorded transfer (a transfer made mid-night is the same row),
+        // and the night's settlement then counts the money as never moved - so ask first
+        if (!(await showConfirm(`לבטל את רישום ההעברה (₪${amount})? הכסף יחושב כאילו לא הועבר.`, {okLabel: "ביטול ההעברה", cancelLabel: "השארה"}))) { el.disabled = false; render(); return; }
         if (USE_RELATIONAL_API) await v2DeletePlayerPayment(gameId, paymentId);
         else await mutateAndSave(() => { const g = getGame(gameId); g.playerPayments = (g.playerPayments||[]).filter(pp => pp.id !== paymentId); });
       } else {
