@@ -729,12 +729,6 @@ html.theme-light .menu-sec{color:#9a5f12;}
    another 1.5s at the same rate (37.5%-75%), then holds at 100% for the remaining ~1s. */
 @keyframes buyin-confirm-pop{0%{transform:scale(.3);opacity:0;}3%{transform:scale(.3);opacity:1;}37.5%{transform:scale(1.2);opacity:1;}75%{transform:scale(1);opacity:1;}100%{transform:scale(1);opacity:1;}}
 @keyframes buyin-confirm-fade{to{opacity:0;transform:scale(.95);}}
-/* Blocking first-entry welcome screen (replaces the green confirm card for isEntry
-   buy-ins) - unlike .overlay (solid black), this sits above the already-rendered player
-   screen with a translucent+blurred backdrop so the app is visible-but-blurred behind it,
-   and has no close-x/outside-tap dismissal anywhere - only its own button clears it. */
-.game-welcome-overlay{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(4,20,14,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:custom-alert-in .25s ease-out;}
-.game-welcome-card{background:#064e3b;border:1px solid var(--card-b);border-radius:20px;padding:30px 24px;width:100%;max-width:400px;text-align:center;box-shadow:0 16px 50px rgba(0,0,0,.55);}
 .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
 .modal-head h3{margin:0;font-size:18px;}
 /* The rest of the windows, a step larger like the screens already redone: title, body
@@ -1151,12 +1145,11 @@ html.theme-light .rb-chip.on,html.theme-light.theme-sand .rb-chip.on,html.theme-
   100%{transform:scale(1);filter:brightness(1);}
 }
 .rb-chip:active:not(:disabled){translate:0 3px;}
-/* Popups on the light themes: confirm / alert / game welcome take the page's card color
+/* Popups on the light themes: confirm / alert take the page's card color
    instead of the dark-green boxes built for the dark theme. */
-html.theme-light .custom-confirm-box,html.theme-light .custom-alert-box,html.theme-light .game-welcome-card{background:var(--card);color:var(--text);border-color:var(--gold);box-shadow:0 10px 30px rgba(20,40,50,.35);}
-html.theme-light.theme-blue .custom-confirm-box,html.theme-light.theme-blue .custom-alert-box,html.theme-light.theme-blue .game-welcome-card{--muted:#3b6b80;--gold:#a86a12;--gold-text:#fff;}
+html.theme-light .custom-confirm-box,html.theme-light .custom-alert-box{background:var(--card);color:var(--text);border-color:var(--gold);box-shadow:0 10px 30px rgba(20,40,50,.35);}
+html.theme-light.theme-blue .custom-confirm-box,html.theme-light.theme-blue .custom-alert-box{--muted:#3b6b80;--gold:#a86a12;--gold-text:#fff;}
 html.theme-light .custom-confirm{background:rgba(20,40,50,.45);}
-html.theme-light .game-welcome-overlay{background:rgba(20,40,50,.4);}
 html.theme-light .custom-alert-close{color:var(--muted);}
 /* Group profile setup (the full-screen setup tabs): plain black text instead of the
    muted grey/blue. */
@@ -1367,7 +1360,6 @@ html.theme-light.theme-blue .btn-blue{background:#0b2f4a!important;border:1.5px 
 .seat-hint-side::before{left:auto;right:calc(50% + 16px);top:-36px;text-align:right;transform:none;animation:seat-hand-side 1s ease-in-out infinite;}
 @keyframes seat-hand-side{0%,100%{transform:translate(0,0)}50%{transform:translate(0,6px)}}
 @keyframes seat-hand{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,6px)}}
-.game-welcome-overlay.no-anim{animation:none;}
 .status-badge{display:inline-block;flex-shrink:0;font-family:'Rubik',sans-serif;font-size:11px;font-weight:700;color:#fff;border-radius:8px;padding:3px 8px;white-space:nowrap;letter-spacing:0;}
 .status-badge.small{font-size:10px;padding:2px 7px;border-radius:7px;vertical-align:middle;}
 /* Player screen: carousel of everyone else at tonight's table, above the name */
@@ -2352,7 +2344,7 @@ html.theme-light.theme-sand [data-share-app]{background:#fff!important;color:#6b
 .tr-strip,html.theme-light .tr-strip,html.theme-light.theme-blue .tr-strip,html.theme-light.theme-sand .tr-strip{border:none!important;background:transparent!important;box-shadow:none!important;padding-inline:4px;}
 /* ===== Blue theme, light version (sky-blue page, dark text, blue accents - no loud yellow / orange) ===== */
 html.theme-light.theme-blue{--bg1:#d6ecf7;--bg2:#bfdff0;--card:#f4fafd;--card-b:#b9d7e8;--input:#ffffff;--input-b:#a9cde2;--text:#0e2633;--muted:#3d6a80;--muted2:#3d6a80;--gold:#2f7fa8;--gold-text:#ffffff;--frame-c:#2f7fa8;}
-html.theme-light.theme-blue :is(.card,.modal,.roster-row,.card[data-new-community],.custom-confirm-box,.custom-alert-box,.game-welcome-card,.overlay-fullscreen .modal){--muted:#3d6a80;--gold:#2f7fa8;--gold-text:#fff;--frame-c:#2f7fa8;}
+html.theme-light.theme-blue :is(.card,.modal,.roster-row,.card[data-new-community],.custom-confirm-box,.custom-alert-box,.overlay-fullscreen .modal){--muted:#3d6a80;--gold:#2f7fa8;--gold-text:#fff;--frame-c:#2f7fa8;}
 html.theme-light.theme-blue body,html.theme-light.theme-blue .lux-page,html.theme-light.theme-blue .lux-page.pp-other{background:linear-gradient(#d6ecf7,#bfdff0)!important;}
 html.theme-light.theme-blue .nav-bar{background:#c4e2f2;}
 html.theme-light.theme-blue :is(.pp-car,.rb-frame,.lv-frame,.leave-frame,.stats-frame){background:rgba(255,255,255,.55);box-shadow:0 2px 10px rgba(20,70,100,.08);}
@@ -3094,7 +3086,7 @@ async function syncLegacyOnlyFields(){
 async function refreshLegacyOnlyFields(){
   if (!USE_RELATIONAL_API) return; // loadState() already refreshes these every tick
   const changed = await syncLegacyOnlyFields();
-  if (changed && !modal && !playerScreenCustomOpen && !coEditFor && !seatDragInProgress && !shouldShowGameWelcome()) render();
+  if (changed && !modal && !playerScreenCustomOpen && !coEditFor && !seatDragInProgress) render();
 }
 
 // Temporary diagnostic overlay for tracking down a reported sync-flicker bug.
@@ -4165,8 +4157,8 @@ async function doRefreshNow(source){
         // next attempt once the refresh had already finished. The fetched state is still
         // applied either way - only the render is skipped - so the next render (the modal
         // closing, or the next refresh with neither open) already reflects it.
-        if (refreshBlockedByUi() || clubSwipeDragging || shouldShowGameWelcome()) {
-          logSync(`refresh[${callId}] applied but SKIPPED render - modal, custom-amount input, or game-welcome screen open`);
+        if (refreshBlockedByUi() || clubSwipeDragging) {
+          logSync(`refresh[${callId}] applied but SKIPPED render - modal or custom-amount input open`);
         } else {
           const scrollY = window.scrollY;
           render();
@@ -5063,9 +5055,8 @@ function rememberAnnouncedBuyinsBulk(ids){
   (ids||[]).forEach(id => { if (id && !announcedBuyinIds.has(id)) { announcedBuyinIds.add(id); changed = true; } });
   if (changed) persistAnnouncedBuyinIds();
 }
-// Per-device "already saw the welcome screen for this game" flag - same pattern as
-// announcedBuyinIds, but keyed by gameId instead of buyinId, so the blocking welcome
-// overlay (see renderGameWelcomeOverlay) fires exactly once per game per device.
+// Per-device "this game was opened as a seated player" flag - same pattern as
+// announcedBuyinIds, but keyed by gameId; the first-game walkthrough waits for it.
 let welcomedGameIds;
 try { welcomedGameIds = new Set(JSON.parse(localStorage.getItem("poker-welcomed-games")) || []); }
 catch(e) { welcomedGameIds = new Set(); }
@@ -5075,11 +5066,6 @@ function markGameWelcomed(gameId){
   welcomedGameIds.add(gameId);
   try { localStorage.setItem("poker-welcomed-games", JSON.stringify(Array.from(welcomedGameIds))); } catch(e) { /* storage full/blocked - still works in-memory for this page load */ }
 }
-// Whether render() would currently show the blocking welcome overlay (see
-// renderGameWelcomeOverlay) for whatever game is on screen right now - used by
-// doRefreshNow to skip re-rendering while it's up, same as it already does for an open
-// modal, so the periodic/SSE auto-refresh doesn't replace the DOM (restarting its fade-in
-// animation, and mid-read) every few seconds while the player is reading it.
 // First-game walkthrough (see openGameTour below: the real screens, drawn for a sample game -
 // it never touches the real game): plays once per user, right after the welcome screen, the
 // first time they're seated at a table. "Seen" lives on the account (myIdentity.seenGameTour,
@@ -5359,20 +5345,9 @@ function closeGameTour(markSeen){
   gameTourGameId = null;
 }
 
-function shouldShowGameWelcome(){
-  if (nav.screen !== "table") return false;
-  const g = getGame(nav.gameId);
-  if (!g || !isSeatedInGame(g)) return false;
-  // A finished night shows the results screen, which has no welcome - counting it here froze
-  // every redraw (doRefreshNow skips the render while a welcome is "open"), so a tick changed
-  // by another phone never showed until the screen was left and re-entered.
-  if (isGameSettled(g)) return false;
-  const myPlayerId = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
-  return !!(myPlayerId && !hasWelcomedGame(g.id));
-}
 function showBuyinConfirmCard(buyinId, playerName, amount, isEntry){
   if (buyinId) rememberAnnouncedBuyin(buyinId);
-  // A first entry gets the blocking welcome screen instead (see renderGameWelcomeOverlay) -
+  // A first entry gets no green card - the entry-amount window covers it -
   // the green card/sound stays only for actual rebuys.
   if (isEntry) return;
   buyinConfirmQueue.push({playerName, amount, isEntry});
@@ -7893,7 +7868,7 @@ function maybeOfferInstall(){
   if (opens < 2) return;
   const calm = () => {
     if (!installMode() || modal || gameTourGameId || !myIdentity.name) return false;
-    if (document.querySelector(".game-welcome-overlay, .custom-confirm, .custom-alert")) return false;
+    if (document.querySelector(".custom-confirm, .custom-alert")) return false;
     if (nav.screen === "home" || nav.screen === "community") return true;
     if (nav.screen !== "table") return false;
     const g = getGame(nav.gameId);
@@ -8922,7 +8897,6 @@ function render(){
   let html = "";
   let seated = false;
   let resultsScreen = false;
-  let welcomeGameId = null, welcomePlayerId = null;
   if (nav.screen === "home") html = renderHome();
   else if (nav.screen === "community") html = renderCommunity(nav.communityId);
   else if (nav.screen === "table" && getGame(nav.gameId) && getGame(nav.gameId).gameType === "tournament") {
@@ -9048,16 +9022,10 @@ function render(){
     </div>`;
   }
   if (modal) html += renderModal(modal);
-  else if (welcomeGameId) {
-    // Fade in only the first time - every later render (the entry buy-in landing, a
-    // refresh) rebuilds this markup, and replaying the fade-in each time made it flash.
-    html += renderGameWelcomeOverlay(welcomeGameId, welcomePlayerId).replace('class="game-welcome-overlay"', `class="game-welcome-overlay${welcomeFadedIn === welcomeGameId ? ' no-anim' : ''}"`);
-    welcomeFadedIn = welcomeGameId;
-  }
-  // The first-game walkthrough follows the welcome screen (see shouldShowGameTour); leaving
+  // The first-game walkthrough (see shouldShowGameTour); leaving
   // the game while it's up just closes it, so it plays again next time.
   const tourGame = nav.screen === "table" ? getGame(nav.gameId) : null;
-  if (!modal && !welcomeGameId && tourGame && shouldShowGameTour(tourGame)) openGameTour(tourGame);
+  if (!modal && tourGame && shouldShowGameTour(tourGame)) openGameTour(tourGame);
   else if (gameTourGameId && !(tourGame && tourGame.id === gameTourGameId)) closeGameTour(false);
   // Captured BEFORE replacing the DOM below - app.innerHTML wipes and recreates these
   // elements from scratch every render, so a brand new element always starts at
@@ -9320,7 +9288,6 @@ if (window.visualViewport) {
   window.addEventListener("resize", () => requestAnimationFrame(updateRealVh));
 }
 
-let welcomeFadedIn = null;
 let openClubSwipeId = null, clubSwipeDragging = false;
 // Swipe hint: until this device has swiped a club card open once, the first swipeable
 // card gives a short peek to the left (once per app session) and a one-line caption.
@@ -9929,10 +9896,6 @@ function buyinBarHtml(amounts, max){
 // feed of the whole table's recent buy-ins. Swipe left (see attachHandlers) to reach the
 // classic circles view (renderTable) instead - isSeatedInGame in render() is what decides
 // whether this screen is even reachable for the current viewer.
-// Blocking welcome screen shown the first time a player opens their own player screen for
-// a given game (see showBuyinConfirmCard, which now skips the green card/sound entirely for
-// isEntry buy-ins in favor of this). hasWelcomedGame/markGameWelcomed (per-device
-// localStorage, same pattern as announcedBuyinIds) make this fire exactly once per game.
 // Female by the club roster, or - for a one-off guest, who has no roster row - by the
 // gender saved on their row for this game.
 function playerIsFemale(g, c, playerId){
@@ -9940,31 +9903,6 @@ function playerIsFemale(g, c, playerId){
   if (rp) return rp.gender === "female";
   const gp = ((g && g.players) || []).find(pl => pl.id === playerId);
   return !!gp && gp.gender === "female";
-}
-function renderGameWelcomeOverlay(gameId, playerId){
-  const g = getGame(gameId);
-  if (!g) return "";
-  const c = getCommunity(g.communityId) || {roster:[]};
-  const p = g.players.find(pl => pl.id === playerId);
-  const buyinTotal = g.buyins.filter(b => b.playerId === playerId).reduce((s,b) => s+b.amount, 0);
-  const female = playerIsFemale(g, c, playerId);
-  const name = (p && p.name) || myIdentity.name || "שחקן";
-  const careVerb = female ? "דאגי" : "דאג";
-  return `
-    <div class="game-welcome-overlay">
-      <div class="game-welcome-card">
-        <h2 class="serif" style="color:var(--gold);margin:0 0 14px;font-size:21px;">שלום ${esc(name)}!</h2>
-        <p style="color:var(--text);font-size:19px;line-height:1.7;margin:0 0 16px;">
-          נכנסת למשחק חדש עם <b style="color:var(--gold);">₪${buyinTotal}</b> בזיטונים.<br>
-          כל ריביי (קנייה נוספת) במהלך הערב הוא באחריותך לדווח עליו באפליקציה.<br>
-          כדי ש-Poker Manager ימשיך לעבוד כמו שצריך, ${careVerb} להישאר בתוך האפליקציה במהלך הערב ולשמור שהטלפון יהיה בהישג יד.
-        </p>
-        <p style="color:var(--muted);font-size:17px;margin:0 0 20px;">שיהיה לך ערב מוצלח!</p>
-        <button class="btn btn-primary btn-block" data-dismiss-game-welcome="${gameId}">הבנתי, נתחיל לשחק</button>
-        <button data-cancel-game-welcome="${gameId}" data-cancel-game-welcome-player="${playerId}" style="display:block;width:100%;background:none;border:none;color:var(--muted);font-size:16px;font-weight:600;margin-top:12px;padding:6px;cursor:pointer;font-family:inherit;text-decoration:underline;text-underline-offset:3px;">ביטול – נכנסתי בטעות</button>
-      </div>
-    </div>
-  `;
 }
 // The table's activity feed ("פעילות בשולחן") - buy-ins (incl. struck-through deleted
 // ones this device saw), cash-outs, logged events and direct transfers, oldest first.
@@ -15460,49 +15398,6 @@ function attachHandlers(){
   app.querySelectorAll("[data-close-modal]").forEach(el => el.onclick = closeModalOrBack);
   app.querySelectorAll("[data-install-offer-yes]").forEach(el => el.onclick = () => { modal = null; render(); startInstall(); });
 
-  // The blocking first-entry welcome screen (see renderGameWelcomeOverlay) has no close-x
-  // and no overlay-click dismissal anywhere - only this button clears its per-device flag.
-  const welcomeBtn = app.querySelector("[data-dismiss-game-welcome]");
-  if (welcomeBtn) welcomeBtn.onclick = () => { markGameWelcomed(welcomeBtn.dataset.dismissGameWelcome); render(); };
-
-  // "ביטול - נכנסתי בטעות" on that same welcome screen - undoes the auto-entry seat/buy-in
-  // entirely (not just dismissing the screen) and drops the player back on their
-  // community's screen. Deliberately does NOT call markGameWelcomed - they never really
-  // entered, so claiming a seat in this game again later should show the welcome screen
-  // again, same as any other first entry.
-  const cancelWelcomeBtn = app.querySelector("[data-cancel-game-welcome]");
-  if (cancelWelcomeBtn) cancelWelcomeBtn.onclick = async () => {
-    const gameId = cancelWelcomeBtn.dataset.cancelGameWelcome;
-    const playerId = cancelWelcomeBtn.dataset.cancelGameWelcomePlayer;
-    if (!(await showConfirm("להסיר אותך מהשולחן ולבטל את הכניסה שנרשמה?"))) return;
-    cancelWelcomeBtn.disabled = true;
-    showButtonLoading(cancelWelcomeBtn);
-    const g = getGame(gameId);
-    const communityId = g.communityId;
-    if (USE_RELATIONAL_API) {
-      const idx = (g.seats||[]).indexOf(playerId);
-      if (idx !== -1) {
-        try {
-          await v2ClearSeat(gameId, idx);
-          v2AddGameEvent(gameId, "seat_removed", playerId, myIdentity.name, undefined);
-        } catch(e) { showAlert("שמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); cancelWelcomeBtn.disabled = false; return; }
-      }
-    } else {
-      await mutateAndSave(() => {
-        const freshG = getGame(gameId);
-        if (freshG.seats) {
-          const idx2 = freshG.seats.indexOf(playerId);
-          if (idx2 !== -1) freshG.seats[idx2] = null;
-        }
-        freshG.buyins = freshG.buyins.filter(b => b.playerId !== playerId);
-        if (freshG.liveChips) delete freshG.liveChips[playerId];
-        logGameEvent(freshG, "seat_removed", playerId, myIdentity.name, undefined);
-        maybeAutoCloseNight(freshG);
-      });
-    }
-    go("community", {communityId});
-  };
-
   app.querySelectorAll("[data-fix-buyins]").forEach(el => el.onclick = (e) => {
     e.stopPropagation();
     if (nav.gameId) openModal({type: "fixBuyins", gameId: nav.gameId, playerId: el.dataset.fixBuyins});
@@ -17484,7 +17379,6 @@ window.addEventListener("popstate", async () => {
     closeModal();
     return;
   }
-  if (shouldShowGameWelcome()) return;
   // the end-of-night screen stays until "אישור" or unticking
   if (leaveScreenPid()) { topUpHistory(); showAlert((getGame(nav.gameId) || {}).closed ? "הערב נסגר - הזינו את הסכום ולחצו \"אישור\"." : "כדי לצאת: לחצו \"אישור\", או בטלו את הסימון של סיום הערב.", 4000); return; }
   if (nav.screen === "table") {
