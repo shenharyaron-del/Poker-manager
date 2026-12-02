@@ -10774,9 +10774,10 @@ function renderGameResultsScreen(gameId){
               <span style="font-weight:700;color:var(--gold);${paidStyle}">₪${t.amount}</span>
               ${existing ? '<span style="font-size:20px;font-weight:700;color:#6ee7b7;">עבר</span>' : ''}
               ${!existing && fromId === myPlayerId ? resultBitButtonHtml(g, t.to, t.amount, fromId) : ""}
-              ${state === "paid" && toMe && t.app ? (t.app === "bit"
-                ? `<button type="button" class="btn btn-sm" data-result-recv="${t.paymentId}" data-recv-app="bit" data-open-bit-generic data-copy-amount="${t.amount}" style="background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:15px;"><img src="/static/bit-icon.png" style="height:16px;width:auto;display:block;"> ביט</button>`
-                : `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-result-recv="${t.paymentId}" data-recv-app="paybox" data-copy-amount="${t.amount}" style="display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:4px 10px;font-size:15px;"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</a>`) : ""}
+              ${state === "paid" && toMe ? [
+                (t.app !== "paybox") ? `<button type="button" class="btn btn-sm" data-result-recv="${t.paymentId}" data-recv-app="bit" data-open-bit-generic data-copy-amount="${t.amount}" style="background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:15px;"><img src="/static/bit-icon.png" style="height:16px;width:auto;display:block;"> ביט</button>` : "",
+                (t.app !== "bit") ? `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-result-recv="${t.paymentId}" data-recv-app="paybox" data-copy-amount="${t.amount}" style="display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:4px 10px;font-size:15px;"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</a>` : "",
+              ].join("") : ""}
               <input type="checkbox" data-result-player-payment-toggle data-state="${state}" data-from="${fromId}" data-to="${t.to}" data-amount="${t.amount}" data-payment-id="${existing?existing.id:''}" ${existing?'checked':''} style="width:22px;height:18px;accent-color:${state === "confirmed" ? "#2563eb" : "var(--gold)"};">
             </div>
           </div>`;
