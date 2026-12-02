@@ -4175,7 +4175,12 @@ async function doRefreshNow(source){
 let liveSyncUp = false;
 function scheduleAutoRefresh(){
   const base = (state.refreshIntervalSec > 0) ? state.refreshIntervalSec : 6;
-  const sec = liveSyncUp ? Math.max(base, 30) : base;
+  // On a finished night's results screen the ticks are changed by several people at once, so
+  // don't lean on the live channel alone (a phone back from the Bit / PayBox app can hold a
+  // dead connection that still looks open): keep the normal short poll there. Cheap - a
+  // game whose updatedAt hasn't moved isn't re-fetched.
+  const gNow = nav.screen === "table" && getGame(nav.gameId);
+  const sec = (liveSyncUp && !(gNow && gNow.closed)) ? Math.max(base, 30) : base;
   setTimeout(tickAutoRefresh, sec * 1000);
 }
 async function tickAutoRefresh(){
