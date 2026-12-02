@@ -1855,6 +1855,10 @@ def v2_get_game_summary(game_id):
                 }
                 for r in cur.fetchall()
             ]
+            # When the night was last closed: transfers recorded before it are final on the results screen.
+            cur.execute("SELECT MAX(ts) FROM game_events WHERE game_id = %s AND type = 'night_closed'", (gid,))
+            _ct = cur.fetchone()
+            closed_at = int(_ct[0].timestamp() * 1000) if _ct and _ct[0] else None
         conn.commit()
 
     return jsonify({
@@ -1865,7 +1869,7 @@ def v2_get_game_summary(game_id):
         "updatedAt": updated_at.isoformat() if updated_at else None,
         "createdAt": created_at.isoformat() if created_at else None,
         "players": players, "buyinTotals": buyin_totals, "cashouts": cashouts,
-        "payboxPayments": paybox_payments, "playerPayments": player_payments,
+        "payboxPayments": paybox_payments, "playerPayments": player_payments, "closedAt": closed_at,
     })
 
 
