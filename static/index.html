@@ -4060,12 +4060,23 @@ setInterval(() => {
 let refreshMissed = false;   // a refresh was skipped while something was open - see render()
 let refreshInProgress = false;
 let refreshQueued = false;
+// Something open that a redraw would disturb. The player screen's own inputs (the "אחר"
+// amount box, the end-of-night amount editor, a seat drag) only exist on that screen: on a
+// finished night's results screen a flag left set from before (the night ended while one was
+// open) must not freeze every refresh - ticks changed by someone else never showed up until
+// the screen was left and re-entered.
+function refreshBlockedByUi(){
+  if (modal) return true;
+  const g = nav.screen === "table" && getGame(nav.gameId);
+  if (g && isGameSettled(g)) return false;
+  return !!(playerScreenCustomOpen || coEditFor || seatDragInProgress);
+}
 async function doRefreshNow(source){
   const callId = DEBUG_SYNC ? Math.random().toString(36).slice(2,6) : "";
   logSync(`refresh[${callId}] triggered by ${source}, modal=${!!modal}`);
   // something open that a redraw would disturb: skip - but remember, so the refresh happens
   // as soon as it's closed (the "changed" message that asked for it won't come again)
-  if (modal || playerScreenCustomOpen || coEditFor || seatDragInProgress) { refreshMissed = true; logSync(`refresh[${callId}] SKIPPED - modal or custom-amount input open`); return; }
+  if (refreshBlockedByUi()) { refreshMissed = true; logSync(`refresh[${callId}] SKIPPED - modal or custom-amount input open`); return; }
   if (refreshInProgress) {
     // Another refresh is already running its own GET - don't start a second one
     // concurrently (two in-flight GETs can resolve out of order, and the one that
@@ -4154,7 +4165,7 @@ async function doRefreshNow(source){
         // next attempt once the refresh had already finished. The fetched state is still
         // applied either way - only the render is skipped - so the next render (the modal
         // closing, or the next refresh with neither open) already reflects it.
-        if (modal || playerScreenCustomOpen || coEditFor || seatDragInProgress || clubSwipeDragging || shouldShowGameWelcome()) {
+        if (refreshBlockedByUi() || clubSwipeDragging || shouldShowGameWelcome()) {
           logSync(`refresh[${callId}] applied but SKIPPED render - modal, custom-amount input, or game-welcome screen open`);
         } else {
           const scrollY = window.scrollY;
@@ -9091,7 +9102,7 @@ function render(){
   attachHandlers();
   fixNegativeNumbers(app);
   // a refresh skipped while a window / an edit was open: now that nothing's in the way, catch up
-  if (refreshMissed && !modal && !playerScreenCustomOpen && !coEditFor && !seatDragInProgress) { refreshMissed = false; setTimeout(() => doRefreshNow("missed-while-open"), 50); }
+  if (refreshMissed && !refreshBlockedByUi()) { refreshMissed = false; setTimeout(() => doRefreshNow("missed-while-open"), 50); }
   if (keptScrolls && keptScrolls.size) {
     app.querySelectorAll("*").forEach(el => {
       if (el.scrollHeight <= el.clientHeight || el.scrollTop > 0) return;   // nothing to scroll, or already placed
