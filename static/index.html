@@ -5363,6 +5363,10 @@ function shouldShowGameWelcome(){
   if (nav.screen !== "table") return false;
   const g = getGame(nav.gameId);
   if (!g || !isSeatedInGame(g)) return false;
+  // A finished night shows the results screen, which has no welcome - counting it here froze
+  // every redraw (doRefreshNow skips the render while a welcome is "open"), so a tick changed
+  // by another phone never showed until the screen was left and re-entered.
+  if (isGameSettled(g)) return false;
   const myPlayerId = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
   return !!(myPlayerId && !hasWelcomedGame(g.id));
 }
