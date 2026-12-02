@@ -5583,8 +5583,7 @@ function resultBitButtonHtml(g, toPid, amount, fromPid){
   const link = playerBitLink(g, toPid);
   const inner = `<img src="/static/bit-icon.png" style="height:16px;width:auto;display:block;"> ביט`;
   const st = `background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:4px 10px;font-size:15px;`;
-  // a tap also records "I paid" (see data-result-pay-app)
-  const rec = app => fromPid ? ` data-result-pay-app="${app}" data-from="${fromPid}" data-to="${toPid}" data-amount="${amt}"` : "";
+  const rec = () => "";   // opening the app doesn't tick anything - the player ticks the box themselves
   const pbBtn = `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-copy-amount="${amt}"${rec("paybox")} style="display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:4px 10px;font-size:15px;"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</a>`;
   if (link) return `<a href="${esc(link)}" class="btn btn-sm" data-copy-amount="${amt}"${rec("bit")} style="${st}">${bitTapIcon(16)} ביט</a>`;
   if (playerNoBit(g, toPid)) return pbBtn;
@@ -10769,7 +10768,7 @@ function renderGameResultsScreen(gameId){
         const toMe = t.to === myPlayerId;
         return `
           <div class="row-between${toMe ? " res-to-me" : ""}" style="padding:6px 0;">
-            <span style="${paidStyle}">${toMe ? `<b class="res-me-name">${esc(t.toName)}</b> (אני)` : `${esc(t.toName)}${playerBitLink(g, t.to) ? ` ${bitTapIcon(14)}` : playerNoBit(g, t.to) ? ` ${payboxNameIcon(14)}` : ""}`}</span>
+            <span>${toMe ? `<b class="res-me-name">${esc(t.toName)}</b> (אני)` : `${esc(t.toName)}${playerBitLink(g, t.to) ? ` ${bitTapIcon(14)}` : playerNoBit(g, t.to) ? ` ${payboxNameIcon(14)}` : ""}`}</span>
             <div style="display:flex;align-items:center;gap:8px;">
               <span style="font-weight:700;color:var(--gold);${paidStyle}">₪${t.amount}</span>
               ${existing ? '<span style="font-size:20px;font-weight:700;color:#6ee7b7;">עבר</span>' : ''}
@@ -14153,10 +14152,6 @@ function attachHandlers(){
     } catch(e) { showAlert(saveFailedText(e)); }
     render();
   });
-  // Payer's Bit / PayBox button: the app opens, and "paid" is recorded (the tick shows when back).
-  app.querySelectorAll("[data-result-pay-app]").forEach(el => el.addEventListener("click", () => {
-    queueResultPay({kind: "pay", gameId: nav.gameId, id: uid(), from: el.dataset.from, to: el.dataset.to, amount: parseFloat(el.dataset.amount), app: el.dataset.resultPayApp});
-  }));
   // Receiver's Bit / PayBox button on a transfer marked paid: opens the app to receive, then the tick turns blue.
   app.querySelectorAll("[data-result-recv]").forEach(el => el.addEventListener("click", () => {
     queueResultPay({kind: "confirm", gameId: nav.gameId, paymentId: el.dataset.resultRecv});
