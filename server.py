@@ -260,6 +260,10 @@ _INIT_STATEMENTS = (
     "ALTER TABLE communities ADD COLUMN IF NOT EXISTS buyin_amounts JSONB",
     # Whether the rebuy buttons also offer "אחר" (any amount). NULL = yes (the old behaviour).
     "ALTER TABLE communities ADD COLUMN IF NOT EXISTS buyin_allow_other BOOLEAN",
+    # A player-to-player transfer: the payment app the payer opened for it ('bit' / 'paybox',
+    # NULL if ticked by hand) and whether the receiver confirmed getting it (the blue tick).
+    "ALTER TABLE player_payments ADD COLUMN IF NOT EXISTS app TEXT",
+    "ALTER TABLE player_payments ADD COLUMN IF NOT EXISTS confirmed BOOLEAN NOT NULL DEFAULT FALSE",
     # Who actually tapped the button for this buy-in, when it differs from the player it's
     # for (an admin buying in on someone else's behalf from the admin screen) - NULL for
     # the common case (a player buying in for themselves), matching game_events' own
@@ -1707,12 +1711,13 @@ def _games_full(cur, base_rows):
     for gid, pay_id, pid, amount, ts in cur.fetchall():
         games[gid]["payboxPayments"].append({"id": pay_id, "playerId": pid, "amount": _num(amount), "ts": _ms(ts)})
     cur.execute(
-        "SELECT game_id, id, from_player_id, to_player_id, amount, ts FROM player_payments WHERE game_id = ANY(%s) ORDER BY ts",
+        "SELECT game_id, id, from_player_id, to_player_id, amount, ts, app, confirmed FROM player_payments WHERE game_id = ANY(%s) ORDER BY ts",
         (ids,),
     )
-    for gid, pay_id, from_pid, to_pid, amount, ts in cur.fetchall():
+    for gid, pay_id, from_pid, to_pid, amount, ts, app_name, confirmed in cur.fetchall():
         games[gid]["playerPayments"].append(
-            {"id": pay_id, "fromPlayerId": from_pid, "toPlayerId": to_pid, "amount": _num(amount), "ts": _ms(ts)}
+            {"id": pay_id, "fromPlayerId": from_pid, "toPlayerId": to_pid, "amount": _num(amount), "ts": _ms(ts),
+             "app": app_name, "confirmed": bool(confirmed)}
         )
     cur.execute(
         "SELECT game_id, id, ts, type, player_id, actor_name, amount FROM game_events WHERE game_id = ANY(%s) ORDER BY ts",
@@ -1838,7 +1843,7 @@ def v2_get_game_summary(game_id):
             ]
 
             cur.execute(
-                "SELECT id, from_player_id, to_player_id, amount, ts FROM player_payments "
+                "SELECT id, from_player_id, to_player_id, amount, ts, app, confirmed FROM player_payments "
                 "WHERE game_id = %s ORDER BY ts",
                 (gid,),
             )
@@ -1846,6 +1851,7 @@ def v2_get_game_summary(game_id):
                 {
                     "id": r[0], "fromPlayerId": r[1], "toPlayerId": r[2], "amount": _num(r[3]),
                     "ts": int(r[4].timestamp() * 1000) if r[4] else None,
+                    "app": r[5], "confirmed": bool(r[6]),
                 }
                 for r in cur.fetchall()
             ]
@@ -3875,16 +3881,43 @@ def v2_add_player_payment(game_id):
         return jsonify({"error": "id, fromPlayerId, toPlayerId and amount required"}), 400
     if not _valid_amount(amount):
         return jsonify({"error": "amount must be a positive number"}), 400
+    pay_app = body.get("app")
+    if pay_app not in (None, "bit", "paybox"):
+        return jsonify({"error": "app must be bit or paybox"}), 400
     with get_db() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO player_payments (id, game_id, from_player_id, to_player_id, amount, ts) "
-                "VALUES (%s,%s,%s,%s,%s,now()) ON CONFLICT (id) DO NOTHING",
-                (payment_id, game_id, from_player_id, to_player_id, amount),
+                "INSERT INTO player_payments (id, game_id, from_player_id, to_player_id, amount, ts, app) "
+                "VALUES (%s,%s,%s,%s,%s,now(),%s) ON CONFLICT (id) DO NOTHING",
+                (payment_id, game_id, from_player_id, to_player_id, amount, pay_app),
             )
             cur.execute("UPDATE games SET updated_at = now() WHERE id = %s", (game_id,))
         conn.commit()
     return jsonify({"id": payment_id}), 201
+
+
+@app.route("/api/v2/games/<game_id>/player-payments/<payment_id>", methods=["PATCH"])
+def v2_confirm_player_payment(game_id, payment_id):
+    # The receiver's blue tick (or taking it back).
+    denied = _guard(game_id=game_id)
+    if denied:
+        return denied
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body.get("confirmed"), bool):
+        return jsonify({"error": "confirmed must be true or false"}), 400
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE player_payments SET confirmed = %s WHERE id = %s AND game_id = %s",
+                (body["confirmed"], payment_id, game_id),
+            )
+            updated = cur.rowcount
+            if updated:
+                cur.execute("UPDATE games SET updated_at = now() WHERE id = %s", (game_id,))
+        conn.commit()
+    if not updated:
+        return jsonify({"error": "not found"}), 404
+    return jsonify({"ok": True})
 
 
 @app.route("/api/v2/games/<game_id>/player-payments/<payment_id>", methods=["DELETE"])
