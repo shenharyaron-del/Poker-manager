@@ -3959,12 +3959,52 @@ async function v2DeletePayboxPayment(gameId, paymentId){
   g.payboxPayments = (g.payboxPayments||[]).filter(pp => pp.id !== paymentId);
 }
 
-async function v2AddPlayerPayment(gameId, id, fromPlayerId, toPlayerId, amount){
-  await v2FetchWithRetry("POST", `/games/${gameId}/player-payments`, {id, fromPlayerId, toPlayerId, amount});
+async function v2AddPlayerPayment(gameId, id, fromPlayerId, toPlayerId, amount, app){
+  await v2FetchWithRetry("POST", `/games/${gameId}/player-payments`, {id, fromPlayerId, toPlayerId, amount, ...(app ? {app} : {})});
   const g = getGame(gameId);
   if (!g.playerPayments) g.playerPayments = [];
-  g.playerPayments.push({id, fromPlayerId, toPlayerId, amount, ts: Date.now()});
+  g.playerPayments.push({id, fromPlayerId, toPlayerId, amount, ts: Date.now(), app: app || null, confirmed: false});
 }
+// The receiver's confirmation (the blue tick) on a recorded transfer.
+async function v2ConfirmPlayerPayment(gameId, paymentId, confirmed){
+  await v2FetchWithRetry("PATCH", `/games/${gameId}/player-payments/${paymentId}`, {confirmed});
+  const g = getGame(gameId);
+  const pp = g && (g.playerPayments || []).find(x => x.id === paymentId);
+  if (pp) pp.confirmed = confirmed;
+}
+// Results screen, player-to-player nights: tapping a Bit / PayBox button leaves the app, so
+// what it means ("I paid" / "I received") is queued first and applied on the way out and again
+// when the page is back (a request cut off by the app switch is retried; the ids make a
+// repeat harmless).
+const RESULT_PAY_PENDING_KEY = "pokerResultPayPending";
+function resultPayPending(){ try { return JSON.parse(localStorage.getItem(RESULT_PAY_PENDING_KEY) || "[]"); } catch(e) { return []; } }
+function setResultPayPending(list){ try { localStorage.setItem(RESULT_PAY_PENDING_KEY, JSON.stringify(list)); } catch(e) {} }
+async function flushResultPayPending(){
+  let changed = false;
+  for (const a of resultPayPending()) {
+    const g = getGame(a.gameId);
+    if (!g) continue;
+    try {
+      if (a.kind === "pay") {
+        if (!(g.playerPayments || []).some(pp => pp.id === a.id)) {
+          if (USE_RELATIONAL_API) await v2AddPlayerPayment(a.gameId, a.id, a.from, a.to, a.amount, a.app);
+          else await mutateAndSave(() => { const gg = getGame(a.gameId); if (!gg.playerPayments) gg.playerPayments = []; gg.playerPayments.push({id: a.id, fromPlayerId: a.from, toPlayerId: a.to, amount: a.amount, ts: Date.now(), app: a.app, confirmed: false}); });
+        }
+      } else {
+        const pp = (g.playerPayments || []).find(x => x.id === a.paymentId);
+        if (pp && !pp.confirmed) {
+          if (USE_RELATIONAL_API) await v2ConfirmPlayerPayment(a.gameId, a.paymentId, true);
+          else await mutateAndSave(() => { const x = (getGame(a.gameId).playerPayments || []).find(y => y.id === a.paymentId); if (x) x.confirmed = true; });
+        }
+      }
+    } catch(e) { continue; }   // stays queued
+    setResultPayPending(resultPayPending().filter(x => x.key !== a.key));
+    changed = true;
+  }
+  if (changed) render();
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && resultPayPending().length) flushResultPayPending(); });
+function queueResultPay(a){ a.key = uid(); setResultPayPending([...resultPayPending(), a]); flushResultPayPending(); }
 
 async function v2DeletePlayerPayment(gameId, paymentId){
   await v2FetchWithRetry("DELETE", `/games/${gameId}/player-payments/${paymentId}`);
@@ -5538,16 +5578,18 @@ function playerBitLink(g, pid){
 // players with a Bit link get bitTapIcon).
 function payboxNameIcon(size){ return `<span class="pb-name-ic" style="--s:${size}px" title="אין לו ביט - מקבל בפייבוקס"><img src="/static/paybox-icon.png" alt="פייבוקס"></span>`; }
 function bitTapIcon(size){ return `<span class="bit-tap" style="--s:${size}px" title="שמר קישור ביט"><img src="/static/bit-icon.png" alt="ביט"><i>👉</i></span>`; }
-function resultBitButtonHtml(g, toPid, amount){
+function resultBitButtonHtml(g, toPid, amount, fromPid){
   const amt = String(Math.round((Number(amount) || 0) * 100) / 100);
   const link = playerBitLink(g, toPid);
   const inner = `<img src="/static/bit-icon.png" style="height:16px;width:auto;display:block;"> ביט`;
   const st = `background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:4px 10px;font-size:15px;`;
-  if (link) return `<a href="${esc(link)}" class="btn btn-sm" data-copy-amount="${amt}" style="${st}">${bitTapIcon(16)} ביט</a>`;
-  if (playerNoBit(g, toPid)) return `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-copy-amount="${amt}" style="display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:4px 10px;font-size:15px;"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</a>`;
+  // a tap also records "I paid" (see data-result-pay-app)
+  const rec = app => fromPid ? ` data-result-pay-app="${app}" data-from="${fromPid}" data-to="${toPid}" data-amount="${amt}"` : "";
+  const pbBtn = `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-copy-amount="${amt}"${rec("paybox")} style="display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:4px 10px;font-size:15px;"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</a>`;
+  if (link) return `<a href="${esc(link)}" class="btn btn-sm" data-copy-amount="${amt}"${rec("bit")} style="${st}">${bitTapIcon(16)} ביט</a>`;
+  if (playerNoBit(g, toPid)) return pbBtn;
   // no Bit link saved: Bit (opened plain) and PayBox, both copying the amount
-  return `<button type="button" class="btn btn-sm" data-open-bit-generic data-copy-amount="${amt}" style="${st}">${inner}</button>`
-    + `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-copy-amount="${amt}" style="display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:4px 10px;font-size:15px;"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</a>`;
+  return `<button type="button" class="btn btn-sm" data-open-bit-generic data-copy-amount="${amt}"${rec("bit")} style="${st}">${inner}</button>` + pbBtn;
 }
 // The paying window's action area, per picked recipient - one fixed height (see .dp-area),
 // so switching between them moves nothing:
@@ -8517,7 +8559,7 @@ function settlementWithPayments(game){
   const nameOf = id => (game.players.find(p=>p.id===id)||{}).name || "?";
   const { remaining, alreadyPaid } = computeSettlementTransfers(game);
   return [
-    ...alreadyPaid.map(dp => ({from: dp.fromPlayerId, fromName: nameOf(dp.fromPlayerId), to: dp.toPlayerId, toName: nameOf(dp.toPlayerId), amount: dp.amount, paid: true, paymentId: dp.id})),
+    ...alreadyPaid.map(dp => ({from: dp.fromPlayerId, fromName: nameOf(dp.fromPlayerId), to: dp.toPlayerId, toName: nameOf(dp.toPlayerId), amount: dp.amount, paid: true, paymentId: dp.id, app: dp.app || null, confirmed: !!dp.confirmed})),
     ...remaining.map(t => ({from: t.from, fromName: nameOf(t.from), to: t.to, toName: nameOf(t.to), amount: t.amount, paid: false})),
   ];
 }
@@ -10720,6 +10762,8 @@ function renderGameResultsScreen(gameId){
       const payer = byPayer[fromId];
       const rowsHtml = payer.items.map(t => {
         const existing = t.paid ? {id: t.paymentId} : null;
+        // empty -> paid (black tick) -> received (blue tick) -> empty
+        const state = !t.paid ? "empty" : t.confirmed ? "confirmed" : "paid";
         const paidStyle = existing ? 'text-decoration:line-through;opacity:.5;' : '';
         // money coming to me: "{my name} (אני)", the name in gold
         const toMe = t.to === myPlayerId;
@@ -10729,8 +10773,11 @@ function renderGameResultsScreen(gameId){
             <div style="display:flex;align-items:center;gap:8px;">
               <span style="font-weight:700;color:var(--gold);${paidStyle}">₪${t.amount}</span>
               ${existing ? '<span style="font-size:20px;font-weight:700;color:#6ee7b7;">עבר</span>' : ''}
-              ${!existing && fromId === myPlayerId ? resultBitButtonHtml(g, t.to, t.amount) : ""}
-              <input type="checkbox" data-result-player-payment-toggle data-from="${fromId}" data-to="${t.to}" data-amount="${t.amount}" data-payment-id="${existing?existing.id:''}" ${existing?'checked':''} style="width:22px;height:18px;accent-color:var(--gold);">
+              ${!existing && fromId === myPlayerId ? resultBitButtonHtml(g, t.to, t.amount, fromId) : ""}
+              ${state === "paid" && toMe && t.app ? (t.app === "bit"
+                ? `<button type="button" class="btn btn-sm" data-result-recv="${t.paymentId}" data-recv-app="bit" data-open-bit-generic data-copy-amount="${t.amount}" style="background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:15px;"><img src="/static/bit-icon.png" style="height:16px;width:auto;display:block;"> ביט</button>`
+                : `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-result-recv="${t.paymentId}" data-recv-app="paybox" data-copy-amount="${t.amount}" style="display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:4px 10px;font-size:15px;"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</a>`) : ""}
+              <input type="checkbox" data-result-player-payment-toggle data-state="${state}" data-from="${fromId}" data-to="${t.to}" data-amount="${t.amount}" data-payment-id="${existing?existing.id:''}" ${existing?'checked':''} style="width:22px;height:18px;accent-color:${state === "confirmed" ? "#2563eb" : "var(--gold)"};">
             </div>
           </div>`;
       }).join("");
@@ -14083,21 +14130,36 @@ function attachHandlers(){
   // Game-results screen "עבר" checkboxes (player-to-player nights only) - toggling one
   // records/deletes the matching player_payments row; nothing here recomputes the transfer
   // list itself, it's purely a mark-as-done layered on top of the fixed amounts shown.
-  app.querySelectorAll("[data-result-player-payment-toggle]").forEach(el => el.onclick = async () => {
-    const gameId = nav.gameId, fromId = el.dataset.from, toId = el.dataset.to, paymentId = el.dataset.paymentId;
+  app.querySelectorAll("[data-result-player-payment-toggle]").forEach(el => el.onclick = async (e) => {
+    e.preventDefault();   // the three states are drawn from the data, not by the browser
+    const gameId = nav.gameId, fromId = el.dataset.from, toId = el.dataset.to, paymentId = el.dataset.paymentId, state = el.dataset.state;
     const amount = parseFloat(el.dataset.amount);
     el.disabled = true;
     try {
-      if (paymentId) {
+      if (state === "paid") {
+        // black -> blue: the receiver has it
+        if (USE_RELATIONAL_API) await v2ConfirmPlayerPayment(gameId, paymentId, true);
+        else await mutateAndSave(() => { const x = (getGame(gameId).playerPayments || []).find(y => y.id === paymentId); if (x) x.confirmed = true; });
+      } else if (state === "confirmed") {
+        // blue -> empty
         if (USE_RELATIONAL_API) await v2DeletePlayerPayment(gameId, paymentId);
         else await mutateAndSave(() => { const g = getGame(gameId); g.playerPayments = (g.playerPayments||[]).filter(pp => pp.id !== paymentId); });
       } else {
+        // empty -> black
         if (USE_RELATIONAL_API) await v2AddPlayerPayment(gameId, uid(), fromId, toId, amount);
-        else await mutateAndSave(() => { const g = getGame(gameId); if (!g.playerPayments) g.playerPayments = []; g.playerPayments.push({id:uid(), fromPlayerId: fromId, toPlayerId: toId, amount, ts: Date.now()}); });
+        else await mutateAndSave(() => { const g = getGame(gameId); if (!g.playerPayments) g.playerPayments = []; g.playerPayments.push({id:uid(), fromPlayerId: fromId, toPlayerId: toId, amount, ts: Date.now(), app: null, confirmed: false}); });
       }
     } catch(e) { showAlert(saveFailedText(e)); }
     render();
   });
+  // Payer's Bit / PayBox button: the app opens, and "paid" is recorded (the tick shows when back).
+  app.querySelectorAll("[data-result-pay-app]").forEach(el => el.addEventListener("click", () => {
+    queueResultPay({kind: "pay", gameId: nav.gameId, id: uid(), from: el.dataset.from, to: el.dataset.to, amount: parseFloat(el.dataset.amount), app: el.dataset.resultPayApp});
+  }));
+  // Receiver's Bit / PayBox button on a transfer marked paid: opens the app to receive, then the tick turns blue.
+  app.querySelectorAll("[data-result-recv]").forEach(el => el.addEventListener("click", () => {
+    queueResultPay({kind: "confirm", gameId: nav.gameId, paymentId: el.dataset.resultRecv});
+  }));
   app.querySelectorAll("[data-delete-game]").forEach(el => el.onclick = (e) => {
     e.stopPropagation();
     if (gameLocked(getGame(el.dataset.deleteGame))) { showAlert("המשחק נעול 🔒\nכדי למחוק אותו צריך קודם לפתוח את המנעול."); return; }
