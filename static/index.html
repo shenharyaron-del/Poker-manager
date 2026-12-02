@@ -5583,7 +5583,9 @@ function resultBitButtonHtml(g, toPid, amount, fromPid){
   const link = playerBitLink(g, toPid);
   const inner = `<img src="/static/bit-icon.png" style="height:16px;width:auto;display:block;"> ביט`;
   const st = `background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:4px 10px;font-size:15px;`;
-  const rec = () => "";   // opening the app doesn't tick anything - the player ticks the box themselves
+  // opening the app doesn't tick anything - the player ticks the box themselves; the app that
+  // was opened is only remembered (see data-result-pay-app) and goes with the tick
+  const rec = app => fromPid ? ` data-result-pay-app="${app}" data-from="${fromPid}" data-to="${toPid}"` : "";
   const pbBtn = `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-copy-amount="${amt}"${rec("paybox")} style="display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:4px 10px;font-size:15px;"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</a>`;
   if (link) return `<a href="${esc(link)}" class="btn btn-sm" data-copy-amount="${amt}"${rec("bit")} style="${st}">${bitTapIcon(16)} ביט</a>`;
   if (playerNoBit(g, toPid)) return pbBtn;
@@ -14146,12 +14148,20 @@ function attachHandlers(){
         else await mutateAndSave(() => { const g = getGame(gameId); g.playerPayments = (g.playerPayments||[]).filter(pp => pp.id !== paymentId); });
       } else {
         // empty -> black
-        if (USE_RELATIONAL_API) await v2AddPlayerPayment(gameId, uid(), fromId, toId, amount);
-        else await mutateAndSave(() => { const g = getGame(gameId); if (!g.playerPayments) g.playerPayments = []; g.playerPayments.push({id:uid(), fromPlayerId: fromId, toPlayerId: toId, amount, ts: Date.now(), app: null, confirmed: false}); });
+        // the app opened from the Bit / PayBox button on this phone (if any) goes with the tick,
+        // so the receiver gets that app's button
+        let usedApp = null; const appKey = `pokerPayApp:${gameId}:${fromId}:${toId}`;
+        try { usedApp = localStorage.getItem(appKey) || null; localStorage.removeItem(appKey); } catch(e) {}
+        if (USE_RELATIONAL_API) await v2AddPlayerPayment(gameId, uid(), fromId, toId, amount, usedApp);
+        else await mutateAndSave(() => { const g = getGame(gameId); if (!g.playerPayments) g.playerPayments = []; g.playerPayments.push({id:uid(), fromPlayerId: fromId, toPlayerId: toId, amount, ts: Date.now(), app: usedApp, confirmed: false}); });
       }
     } catch(e) { showAlert(saveFailedText(e)); }
     render();
   });
+  // Payer's Bit / PayBox button: only remembers which app was opened (no tick).
+  app.querySelectorAll("[data-result-pay-app]").forEach(el => el.addEventListener("click", () => {
+    try { localStorage.setItem(`pokerPayApp:${nav.gameId}:${el.dataset.from}:${el.dataset.to}`, el.dataset.resultPayApp); } catch(e) {}
+  }));
   // Receiver's Bit / PayBox button on a transfer marked paid: opens the app to receive, then the tick turns blue.
   app.querySelectorAll("[data-result-recv]").forEach(el => el.addEventListener("click", () => {
     queueResultPay({kind: "confirm", gameId: nav.gameId, paymentId: el.dataset.resultRecv});
