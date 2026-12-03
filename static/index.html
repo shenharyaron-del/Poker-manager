@@ -1279,20 +1279,6 @@ html:not(.theme-light) .rr-nobit{color:#fda4af;}
 .menu-bit-ic{height:20px;width:auto;border-radius:4px;display:block;}
 .menu-ic{position:relative;}
 .menu-dot{position:absolute;top:-3px;inset-inline-end:-5px;width:9px;height:9px;border-radius:50%;background:#dc2626;}
-.modal .dp-tg:disabled,.modal .dp-pay .btn:disabled{opacity:.4;filter:grayscale(.4);}
-.dp-area{min-height:0;}
-.dp-paypart{min-height:86px;}   /* the buttons + their line on two lines - so what's under them never moves */
-.dp-or{display:flex;align-items:center;gap:8px;margin:2px 0 8px;color:var(--muted);font-size:14px;}
-.dp-or span{flex:1;height:1px;background:var(--card-b);}
-.dp-amt{font-weight:700;margin:0 0 8px;}
-.dp-area .pay-pair{margin:0;}
-.dp-hint{margin:6px 0 2px;}
-.dp-bit-wide{flex:2;min-width:0;background:#0070E0;color:#fff;display:flex;align-items:center;justify-content:center;gap:6px;font-size:16px;white-space:nowrap;overflow:hidden;padding-inline:8px;}
-.dp-pb{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;}
-.dp-bit-ic{height:16px;width:auto;vertical-align:middle;border-radius:3px;margin-inline-start:4px;}
-.dp-paid-msg{font-weight:800;color:#15803d;text-align:center;margin:0 0 8px;font-size:17px;}
-html:not(.theme-light) .dp-paid-msg{color:#6ee7b7;}
-.dp-locked{pointer-events:none;opacity:.55;}
 .bit-tap{position:relative;display:inline-block;width:var(--s);height:var(--s);margin-inline-start:calc(var(--s) * .3);vertical-align:middle;flex-shrink:0;}
 .bit-tap img{width:100%;height:100%;border-radius:calc(var(--s) * .2);display:block;}
 .bit-tap i{position:absolute;font-style:normal;line-height:1;font-size:calc(var(--s) * .58);left:calc(var(--s) * -.28);top:calc(var(--s) * -.06);}
@@ -1330,9 +1316,6 @@ html:not(.theme-light) .res-card{background:var(--card);}
 .pn-sum{font-size:13px;color:var(--muted);margin-top:8px;text-align:center;}
 .pn-paid{color:#16a34a;font-weight:700;font-size:14px;white-space:nowrap;flex:none;}
 .pn-empty{padding:14px 0;color:var(--muted);text-align:center;font-size:15px;}
-.owe-rest{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-size:17px;flex-wrap:wrap;}
-.owe-rest b{color:#b91c1c;}
-html:not(.theme-light) .owe-rest b{color:#fda4af;}
 .bit-steps-title{font-weight:800;font-size:16px;margin:0 0 4px;}
 .bit-skip{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.25);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);}
 .bit-skip-box{width:100%;max-width:360px;background:var(--card,#fff);border:1px solid var(--card-b);border-radius:18px;padding:18px 16px 12px;box-shadow:0 10px 30px rgba(0,0,0,.3);text-align:center;display:flex;flex-direction:column;gap:8px;}
@@ -5299,68 +5282,6 @@ function resultBitButtonHtml(g, toPid, amount, fromPid){
   if (playerNoBit(g, toPid)) return pbBtn;
   // no Bit link saved: Bit (opened plain) and PayBox, both copying the amount
   return `<button type="button" class="btn btn-sm" data-open-bit-generic data-copy-amount="${amt}"${rec("bit")} style="${st}">${inner}</button>` + pbBtn;
-}
-// The paying window's action area, per picked recipient - one fixed height (see .dp-area),
-// so switching between them moves nothing:
-//  - the auto row: "סגירת הערב לכולם" and what it does;
-//  - a player with a saved Bit link: "פתיחת ביט ישירה ל..." (Bit opens on them) beside
-//    a smaller פייבוקס;
-//  - a player without one: ביט / פייבוקס side by side.
-// The amount is in the window's title and the line under the buttons.
-// Recording someone else's payment (an admin / the treasurer, on their behalf): who pays whom.
-function dpConfirmLabel(g, fromPid, toPid){
-  const from = tableShortName(g, fromPid);
-  return !toPid || toPid === "__auto__" ? `רישום העברה של ${from} - בחרו למי` : `רישום העברה של ${from} ל${tableShortName(g, toPid)}`;
-}
-function dpAreaHtml(g, toPid, amount){
-  const auto = !toPid || toPid === "__auto__";
-  // both ways always in view: pay now (top) "או" close the night for everyone (bottom) -
-  // only one of them enabled, by the pick
-  return `<div class="dp-paypart">${dpPayPartHtml(g, toPid, amount)}</div>
-      <div class="dp-or"><span></span>או<span></span></div>
-      <button class="btn btn-primary btn-block dp-tg" data-end-night-from-direct-pay="${g.id}" ${auto ? "" : "disabled"}>סגירת הערב לכולם</button>
-      <div class="pay-hint dp-hint">האפליקציה תחשב בעצמה מי מעביר למי</div>`;
-}
-function dpPayPartHtml(g, toPid, amount){
-  const amt = Math.round((Number(amount) || 0) * 100) / 100;
-  const auto = !toPid || toPid === "__auto__";
-  const pb = `<button type="button" class="btn btn-blue dp-pb" data-dp-pay="paybox" ${auto ? "disabled" : ""}><img src="/static/paybox-icon.png" style="height:20px;width:auto;display:block;"> פייבוקס</button>`;
-  const twoButtons = `
-      <div class="pay-pair dp-pay">
-        <button type="button" class="btn flex1" data-dp-pay="bit" ${auto ? "disabled" : ""} style="background:#0070E0;color:#fff;display:flex;align-items:center;justify-content:center;gap:6px;"><img src="/static/bit-icon.png" style="height:20px;width:auto;display:block;"> ביט</button>${pb.replace('dp-pb', 'dp-pb flex1')}
-      </div>`;
-  if (auto) return twoButtons + `<div class="pay-hint dp-hint">להעברה עכשיו - בחרו למעלה למי מעבירים</div>`;
-  const nm = esc(tableShortName(g, toPid));
-  if (playerNoBit(g, toPid)) return `
-      <div class="pay-pair dp-pay">
-        <button type="button" class="btn btn-blue flex1" data-dp-pay="paybox" style="display:flex;align-items:center;justify-content:center;gap:6px;"><img src="/static/paybox-icon.png" style="height:20px;width:auto;display:block;"> פתיחת פייבוקס</button>
-      </div>
-      <div class="pay-hint dp-hint">ל${nm} אין ביט. בפייבוקס בחרו את ${nm}, הדביקו את הסכום (${amt} שח) ואשרו</div>`;
-  if (playerBitLink(g, toPid)) return `
-      <div class="pay-pair dp-pay">
-        <button type="button" class="btn dp-bit-wide" data-dp-pay="bit" data-short="ביט ל${nm}">${bitTapIcon(20)} <span class="lbl">פתיחת ביט ישירה ל${nm}</span></button>${pb}
-      </div>
-      <div class="pay-hint dp-hint">${nm} ייבחר בביט, הדבק את הסכום (${amt} שח) ואשר העברה</div>`;
-  return twoButtons + `<div class="pay-hint dp-hint">ההעברה תירשם, הסכום (${amt} שח) יועתק והאפליקציה תיפתח</div>`;
-}
-// After ביט / פייבוקס was tapped (the transfer recorded, the app opened): the window stays,
-// so if the app didn't land on the payment (Bit sometimes shows a screen of its own first)
-// it can be opened again from here - without recording the transfer a second time.
-function dpPaidHtml(g, paid){
-  const nm = esc(tableShortName(g, paid.toPlayerId));
-  const appName = paid.app === "bit" ? "ביט" : "פייבוקס";
-  return `
-      <div class="dp-paid-msg">✓ ההעברה ל${nm} (${paid.amount} שח) נרשמה</div>
-      <div class="pay-pair dp-pay">
-        <button type="button" class="btn ${paid.app === "bit" ? "dp-bit-wide" : "btn-blue dp-pb"}" data-dp-reopen style="flex:2;">${paid.app === "bit" ? (playerBitLink(g, paid.toPlayerId) ? bitTapIcon(20) : `<img src="/static/bit-icon.png" style="height:20px;width:auto;display:block;">`) : `<img src="/static/paybox-icon.png" style="height:20px;width:auto;display:block;">`} פתיחת ${appName} שוב</button>
-        <button type="button" class="btn btn-ghost dp-pb" data-dp-done>סיימתי</button>
-      </div>`;
-}
-// "פתיחת ביט ישירה ל..." beside פייבוקס doesn't fit every phone / name: then the short "ביט ל...".
-function fitDpBitLabel(){
-  const b = document.querySelector(".dp-bit-wide"), l = b && b.querySelector(".lbl");
-  // (a little slack: the finger on the Bit icon sticks out of it)
-  if (l && (b.scrollWidth > b.clientWidth + 1 || l.getBoundingClientRect().width > b.clientWidth - 40)) l.textContent = b.dataset.short;
 }
 function payAppButtonsHtml(g, toPid, amount){
   const amt = String(Math.round((Number(amount) || 0) * 100) / 100);
@@ -10083,11 +10004,6 @@ function renderPlayerScreen(gameId){
       // lost, others still playing: "תשלום עכשיו" opens the list of who to pay (or pay at
       // the end of the night, when the app says who to transfer to)
       statusHtml = payNowHtml(g, c, pid, Math.max(0, Math.round(-stillOpenForInfo * 100) / 100), viewingOther);
-    } else if ((c.settlementDefault || "direct") === "direct" && stillOpenForInfo < -0.5) {
-      // still owes (e.g. the amount was fixed after a transfer was already made): how much,
-      // with the paying window one tap away
-      const rest = Math.round(Math.abs(stillOpenForInfo) * 100) / 100;
-      statusHtml = `<div class="owe-rest"><span>${viewingOther && p ? `נשאר ל<bdi>${esc(tableShortName(g, pid))}</bdi>` : "נשאר לך"} להעביר${directPaidNet(g, pid) > 0.5 ? " עוד" : ""} <b>₪${rest}</b></span><button type="button" class="btn btn-primary btn-sm" data-pay-rest="${pid}" data-amount="${rest}">להעברה</button></div>`;
     } else if ((c.settlementDefault || "direct") === "direct" && profitForInfo < -0.5 && stillOpenForInfo > 0.5) {
       // paid more than the (fixed) loss: the difference comes back in the end-of-night settlement
       statusHtml = `<div style="font-size:17px;color:var(--muted);margin-top:10px;">${viewingOther ? "שולם" : "שילמת"} ₪${Math.round(stillOpenForInfo * 100) / 100} יותר מדי - ${viewingOther ? "יוחזרו" : "יוחזרו לך"} בחישוב של סוף הערב</div>`;
@@ -12632,58 +12548,6 @@ function renderModal(m){
       <p style="margin-top:0;line-height:1.6;">במסך הבא שיופיע תבחרו <b>Chrome</b>, ושם לחצו שוב <b>"התקן אפליקציה"</b>.</p>
       <button class="btn btn-primary btn-block" data-confirm-install-chrome>המשך</button>
     `;
-  } else if (m.type === "directPay") {
-    // Opened automatically (see attachHandlers/autoOpenedDirectPay) the moment a player
-    // cashes out at a loss mid-game, in a direct-settlement community - the full group
-    // netting (settleTransactions) can't run yet since not everyone's done, so this lets
-    // them record who they actually handed cash to right now instead of waiting. Also
-    // opens this way when an admin cashes someone else out from the admin screen (see
-    // maybeOpenDirectPayAfterCashout) - isForSelf below tells the two cases apart, since
-    // only the player's own device should be offered a payment app to open (an admin
-    // acting on someone else's behalf isn't the one paying).
-    const g = getGame(m.gameId);
-    const fromP = g.players.find(pl => pl.id === m.fromPlayerId);
-    // Someone who already left is a recipient only while what they still have to get
-    // (their result, plus what they paid, minus what they already got) covers this amount;
-    // a player still at the table stays (their final amount isn't known yet).
-    const payAmt = parseFloat(m.amount) || 0;
-    const otherPlayers = g.players.filter(p => {
-      if (p.id === m.fromPlayerId) return false;
-      if (!(p.id in (g.cashouts || {}))) return true;
-      const bought = (g.buyins || []).filter(b => b.playerId === p.id).reduce((t, b) => t + (b.amount || 0), 0);
-      const toGet = (g.cashouts[p.id].amount || 0) - bought + directPaidNet(g, p.id);
-      return toGet >= payAmt - 0.005;
-    });
-    const myPlayerId = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
-    const isForSelf = myPlayerId === m.fromPlayerId;
-    // Always one recipient picked - "__auto__" (the default): close the night for everyone
-    // and let the app work out who pays whom. Picking a row updates the window in place
-    // (no redraw - see the handler), and every part below is always there, only enabled or
-    // not, so nothing moves when the choice changes.
-    const selectedToPlayerId = (m.toPlayerId && (m.toPlayerId === "__auto__" || otherPlayers.some(p => p.id === m.toPlayerId))) ? m.toPlayerId : "__auto__";
-    const autoSel = selectedToPlayerId === "__auto__";
-    title = `${esc(fromP ? fromP.name : "")} ${playerIsFemale(g, getCommunity(g.communityId), m.fromPlayerId) ? "מעבירה" : "מעביר"} ₪${Math.round((parseFloat(m.amount) || 0) * 100) / 100}`;
-    body = `
-      <p style="color:var(--muted);font-size:16px;margin-top:0;">${isForSelf ? `בחרו למי ${g2("אתה מעביר", "את מעבירה")} את הכסף במזומן`
-        : `בחרו למי ${esc(fromP ? tableShortName(g, fromP.id) : "")} ${playerIsFemale(g, getCommunity(g.communityId), m.fromPlayerId) ? "מעבירה" : "מעביר"} את הכסף`}</p>
-      <div class="field"><label>למי?</label>
-        <div class="scroll-list${m.paid ? " dp-locked" : ""}" style="max-height:240px;">
-          <div class="checkbox-row" data-select-direct-pay-to="__auto__" style="cursor:pointer;">
-            <input type="radio" name="direct-pay-to" ${autoSel?"checked":""} style="pointer-events:none;">
-            <span class="flex1">האפליקציה תחשב מי מעביר למי</span>
-          </div>
-          ${otherPlayers.map(p => `<div class="checkbox-row" data-select-direct-pay-to="${p.id}" style="cursor:pointer;">
-            <input type="radio" name="direct-pay-to" ${selectedToPlayerId===p.id?"checked":""} style="pointer-events:none;">
-            <span class="flex1">${esc(p.name)}${playerBitLink(g, p.id) ? ` ${bitTapIcon(16)}` : playerNoBit(g, p.id) ? ` ${payboxNameIcon(16)}` : ""}</span>
-          </div>`).join("")}
-        </div>
-      </div>
-      ${isForSelf ? `<div class="dp-area" data-dp-area>${m.paid ? dpPaidHtml(g, m.paid) : dpAreaHtml(g, selectedToPlayerId, m.amount)}</div>` : `
-      <p style="font-weight:700;margin:0 0 10px;">סכום העברה: ${m.amount||0} שח</p>
-      <button class="btn btn-primary btn-block dp-tg" data-confirm-direct-pay ${autoSel ? "disabled" : ""}>${esc(dpConfirmLabel(g, m.fromPlayerId, selectedToPlayerId))}</button>
-      <button class="btn btn-primary btn-block dp-tg" style="margin-top:8px;" data-end-night-from-direct-pay="${m.gameId}" ${autoSel ? "" : "disabled"}>סגירת הערב לכולם</button>
-      <p style="color:var(--muted);font-size:15px;margin:6px 2px 0;text-align:center;">לחיצה כאן תסגור את הערב לכולם, והאפליקציה תחשב בעצמה מי מעביר למי</p>`}
-    `;
   } else if (m.type === "payboxSettings") {
     const c = getCommunity(m.communityId);
     title = `הגדרת פרופיל מועדון: ${esc((getCommunity(m.communityId) || {}).name || "")}`;
@@ -13200,15 +13064,12 @@ function renderModal(m){
     `;
   }
 
-  // directPay (item 15): closes only by picking a recipient or tapping "הערב נגמר",
-  // never by dismissing - someone who left owing money shouldn't be able to just back
-  // out of saying who they paid.
   // The ☰ menu: a dropdown hanging right under its button, unrolling top-down (see
   // .menu-drop); a tap anywhere outside it closes it.
   if (m.type === "gameMenu") {
     return `<div class="menu-overlay" data-menu-outside><div class="menu-drop" style="top:${m.top || 56}px;right:${m.right == null ? 12 : m.right}px;" onclick="event.stopPropagation()">${body}</div></div>`;
   }
-  const dismissable = m.type !== "loginRequired" && !(m.type === "identityName" && m.forced) && m.type !== "directPay" && m.type !== "entryBuyin" && m.type !== "joinWait" && m.type !== "joinApprove" && m.type !== "nightResult";
+  const dismissable = m.type !== "loginRequired" && !(m.type === "identityName" && m.forced) && m.type !== "entryBuyin" && m.type !== "joinWait" && m.type !== "joinApprove" && m.type !== "nightResult";
   const topAnchored = m.type === "seatChips" || m.type === "loginRequired" || m.type === "newCommunity";
   // The photo-count tab needs real room - a full-width photo plus the per-color table
   // below it never fit in the normal 480px/85vh modal without heavy scrolling, reported
@@ -14907,9 +14768,6 @@ function attachHandlers(){
     delete payNowPending[k][to];
     if (payNowSel[k]) delete payNowSel[k][to];
     render();
-  });
-  app.querySelectorAll("[data-pay-rest]").forEach(el => el.onclick = () => {
-    openModal({type: "directPay", gameId: nav.gameId, fromPlayerId: el.dataset.payRest, amount: el.dataset.amount});
   });
   app.querySelectorAll("[data-leave-confirm]").forEach(el => el.onclick = async () => {
     if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.hintReplace) document.activeElement.blur();
@@ -16686,108 +16544,6 @@ function attachHandlers(){
     if (btn) btn.onclick = async () => { btn.disabled = true; showButtonLoading(btn); await openInChromeForInstall(); closeModal(); };
   }
 
-  if (modal && modal.type === "directPay") {
-    const g = getGame(modal.gameId);
-    const otherPlayers = g.players.filter(p => p.id !== modal.fromPlayerId);
-    // Picking a recipient: in place, no redraw - a redraw scrolled the list back to the top
-    // and changed what showed under it, so the window jumped.
-    const syncDirectPay = () => {
-      const sel = modal.toPlayerId || "__auto__", auto = sel === "__auto__";
-      app.querySelectorAll("[data-select-direct-pay-to]").forEach(r => { const i = r.querySelector("input"); if (i) i.checked = r.dataset.selectDirectPayTo === sel; });
-      // only enabled / disabled, and the pay area redrawn inside its fixed height - so nothing moves
-      const area = app.querySelector("[data-dp-area]");
-      if (area) { area.innerHTML = dpAreaHtml(getGame(modal.gameId), sel, modal.amount); wireDpPay(); wireEndNight(); fitDpBitLabel(); }
-      app.querySelectorAll("[data-confirm-direct-pay]").forEach(b => { b.disabled = auto; b.textContent = dpConfirmLabel(getGame(modal.gameId), modal.fromPlayerId, sel); });
-      const endBtn = app.querySelector("[data-end-night-from-direct-pay]");
-      if (endBtn) endBtn.disabled = !auto;
-    };
-    app.querySelectorAll("[data-select-direct-pay-to]").forEach(el => el.onclick = () => {
-      if (modal.paid) return;   // already paid - the window only offers opening the app again
-      modal.toPlayerId = el.dataset.selectDirectPayTo;
-      syncDirectPay();
-    });
-    // ביט / פייבוקס: what "סיים ערב, הועבר ל..." did (record the transfer to the picked
-    // player), then the window closes and the app opens - Bit straight on the recipient when
-    // they saved their link - with the amount copied (during the tap itself).
-    const wireDpPay = () => app.querySelectorAll("[data-dp-pay]").forEach(el => el.onclick = async (e) => {
-      e.preventDefault();
-      if (el.disabled) return;
-      const toPlayerId = modal.toPlayerId, amt = parseFloat(modal.amount);
-      if (!toPlayerId || toPlayerId === "__auto__" || !amt || amt <= 0) return;
-      copyQuiet(String(Math.round(amt * 100) / 100));
-      const gameId = modal.gameId, fromId = modal.fromPlayerId;
-      const target = el.dataset.dpPay === "bit" ? (playerBitLink(getGame(gameId), toPlayerId) || "bit://") : "https://links.payboxapp.com";
-      app.querySelectorAll("[data-dp-pay]").forEach(b => b.disabled = true);
-      showButtonLoading(el);
-      try { await v2AddPlayerPayment(gameId, uid(), fromId, toPlayerId, amt); }
-      catch(e) { showAlert("שמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); render(); return; }
-      // the window stays - recorded, with a way to open the app again (see dpPaidHtml)
-      modal.paid = {toPlayerId, amount: Math.round(amt * 100) / 100, app: el.dataset.dpPay, target};
-      const area = app.querySelector("[data-dp-area]");
-      if (area) { area.style.minHeight = area.offsetHeight + "px"; area.innerHTML = dpPaidHtml(getGame(gameId), modal.paid); }   // same height - nothing jumps
-      const list = app.querySelector(".modal .scroll-list"); if (list) list.classList.add("dp-locked");
-      wireDpPaid();
-      window.location.href = target;
-    });
-    const wireDpPaid = () => {
-      const again = app.querySelector("[data-dp-reopen]");
-      if (again) again.onclick = () => { if (!modal || !modal.paid) return; copyQuiet(String(modal.paid.amount)); window.location.href = modal.paid.target; };
-      const done = app.querySelector("[data-dp-done]");
-      if (done) done.onclick = () => closeModal();
-    };
-    wireDpPaid();
-    wireDpPay();
-    fitDpBitLabel();
-    const confirmDirectPay = app.querySelector("[data-confirm-direct-pay]");
-    if (confirmDirectPay) confirmDirectPay.onclick = async () => {
-      const amt = parseFloat(modal.amount);
-      const toPlayerId = modal.toPlayerId;
-      if (!amt || amt <= 0 || !toPlayerId || toPlayerId === "__auto__") return;
-      confirmDirectPay.disabled = true;
-      showButtonLoading(confirmDirectPay);
-      if (USE_RELATIONAL_API) {
-        try {
-          // The group's PayBox / Bit is recorded as a payment to the group, not to a player.
-          if (toPlayerId === "__group__") await v2AddPayboxPayment(modal.gameId, uid(), modal.fromPlayerId, amt);
-          else await v2AddPlayerPayment(modal.gameId, uid(), modal.fromPlayerId, toPlayerId, amt);
-        }
-        catch(e) { showAlert("שמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); confirmDirectPay.disabled = false; return; }
-      } else {
-        await mutateAndSave(() => {
-          const g = getGame(modal.gameId);
-          if (toPlayerId === "__group__") {
-            if (!g.payboxPayments) g.payboxPayments = [];
-            g.payboxPayments.push({id:uid(), playerId: modal.fromPlayerId, amount: amt, ts: Date.now()});
-          } else {
-            if (!g.playerPayments) g.playerPayments = [];
-            g.playerPayments.push({id:uid(), fromPlayerId: modal.fromPlayerId, toPlayerId, amount: amt, ts: Date.now()});
-          }
-        });
-      }
-      closeModal();
-    };
-    app.querySelectorAll("[data-direct-pay-open-group-setup]").forEach(el => el.onclick = (e) => {
-      e.preventDefault();
-      openPayboxSettingsModal(el.dataset.directPayOpenGroupSetup);
-    });
-    wireEndNight();
-  }
-  function wireEndNight(){
-    const endNightFromDirectPayBtn = app.querySelector("[data-end-night-from-direct-pay]");
-    if (endNightFromDirectPayBtn) endNightFromDirectPayBtn.onclick = async () => {
-      endNightFromDirectPayBtn.disabled = true;
-      showButtonLoading(endNightFromDirectPayBtn);
-      if (USE_RELATIONAL_API) {
-        try { await v2UpdateGame(modal.gameId, {closed: true}); }
-        catch(e) { showAlert("שמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); endNightFromDirectPayBtn.disabled = false; return; }
-        v2AddGameEvent(modal.gameId, "night_closed", null, myIdentity.name, undefined);
-      } else {
-        await mutateAndSave(() => { const gm = getGame(modal.gameId); gm.closed = true; logGameEvent(gm, "night_closed", null, myIdentity.name, undefined); });
-      }
-      closeModal();
-    };
-  }
-
   if (modal && modal.type === "payboxSettings") {
     // Typing a group's details picks that group as how the night settles (the change
     // event this fires marks the tab dirty, like any other edit here).
@@ -17316,7 +17072,7 @@ window.addEventListener("popstate", async () => {
   if (openConfirm) { openConfirm.click(); return; }
   if (modal) {
     const t = modal.type;
-    const dismissable = t !== "loginRequired" && !(t === "identityName" && modal.forced) && t !== "directPay" && t !== "entryBuyin";
+    const dismissable = t !== "loginRequired" && !(t === "identityName" && modal.forced) && t !== "entryBuyin";
     if (!dismissable) return;
     if (bitSkipNeedsPrompt()) { if (!document.querySelector(".bit-skip")) showBitSkipPrompt(); else document.querySelector(".bit-skip").remove(); return; }
     if (t === "tourSetup") {
