@@ -155,6 +155,8 @@ body.page-bg-lifted .swipe-page.lux-page{background:transparent!important;}
 .row-between{display:flex;align-items:center;justify-content:space-between;}
 .flex1{flex:1;}
 .btn{border:none;border-radius:12px;font-weight:700;font-size:14px;padding:11px 16px;cursor:pointer;font-family:inherit;}
+/* a long press on a button must press it, never select its text (and no callout menu) */
+button,.btn,a.btn,[role=button],.checkbox-row,.menu-grid *,summary{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;}
 .btn:active{transform:scale(0.96);}
 .btn-primary{background:var(--gold);color:var(--gold-text);}
 /* Paybox / pot-fix actions: one shared light-blue button everywhere (navy on the blue
