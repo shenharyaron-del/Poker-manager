@@ -5426,7 +5426,7 @@ function payNowHtml(g, c, pid, rest, forOther){
   const key = g.id + ":" + pid;
   const open = payNowOpen.has(key);
   const paidOut = Math.round((g.playerPayments || []).filter(pp => pp.fromPlayerId === pid).reduce((t, pp) => t + (pp.amount || 0), 0) * 100) / 100;
-  if (!open) return `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">${paidOut > 0.5 ? `${forOther ? "נרשמו" : "שילמת"} ₪${paidOut} עד עכשיו. ${forOther ? "לרשום עוד העברה?" : "רוצים לשלם עוד?"}` : `בסוף הערב האפליקציה תחשב מי מעביר למי. ${forOther ? "רוצים לרשום העברה שכבר בוצעה?" : "אפשר גם לשלם כבר עכשיו."}`} <b class="pn-link">לחצו כאן</b></a></div>`;
+  if (!open) return `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">${paidOut > 0.5 && !forOther ? `שילמת ₪${paidOut}, תודה ולילה טוב` : paidOut > 0.5 ? `נרשמו ₪${paidOut} עד עכשיו. לרשום עוד העברה? <b class="pn-link">לחצו כאן</b>` : `בסוף הערב האפליקציה תחשב מי מעביר למי. ${forOther ? "רוצים לרשום העברה שכבר בוצעה?" : "אפשר גם לשלם כבר עכשיו."} <b class="pn-link">לחצו כאן</b>`}</a></div>`;
   const sel = payNowSel[key] || (payNowSel[key] = {});
   const pending = payNowPending[key] || (payNowPending[key] = {});
   const recips = payNowRecipients(g, pid);
@@ -10460,6 +10460,9 @@ function playerScreenViewingOther(){
 // paybox_payments) and no separate transfers section, since every payment routes through
 // that one shared group link instead of player-to-player.
 let resultsBarKey = null, resultsPickOpen = false, resultsOtherPid = null;
+// first name only; "ל"/"מ" + name with no hyphen when the name is Hebrew (לניר), with one for Latin names (ל־Eyal)
+function firstName(n){ return String(n || "").trim().split(/\s+/)[0] || ""; }
+function relName(pre, n){ return pre + (/^[\u0590-\u05FF]/.test(n) ? "" : "־") + n; }
 function renderGameResultsScreen(gameId){
   const g = getGame(gameId);
   if (!g) return missingGameHtml();
@@ -10518,7 +10521,7 @@ function renderGameResultsScreen(gameId){
       topButtonHtml = `<button class="btn btn-primary btn-block" data-open-bit-generic style="font-size:22px;margin-top:8px;margin-bottom:16px;display:flex;align-items:center;justify-content:center;gap:6px;background:#0070E0;color:#fff;"><img src="/static/bit-icon.png" style="height:20px;width:auto;display:block;">פתיחת ביט קבוצתי</button>`;
     }
   } else {
-    const txns = settlementWithPayments({...synthGame, playerPayments, payboxPayments});
+    const txns = settlementWithPayments({...synthGame, playerPayments, payboxPayments}).map(t => ({...t, fromName: firstName(t.fromName), toName: firstName(t.toName)}));
     // A transfer recorded before the night was closed (at cash-out, mid-game) is final here:
     // shown with a fixed ✓, no tick to change or undo it, so the amounts everyone still has
     // to transfer stay the same when the results screen is opened.
@@ -10566,8 +10569,8 @@ function renderGameResultsScreen(gameId){
       const ol = txns.filter(t => t.from === resultsOtherPid || t.to === resultsOtherPid);
       otherHtml += `
         <div class="res-hero" style="border-color:var(--card-b);">
-          <div class="row-between"><b style="font-size:18px;">ההעברות של ${esc(op.name)}</b><button type="button" class="res-undo" data-result-pick-close>סגור ✕</button></div>
-          ${ol.length ? ol.map(t => t.from === resultsOtherPid ? trRow(t, t.to, "ל־" + t.toName, false) : trRow(t, t.from, "מ־" + t.fromName, false)).join("") : `<div class="pay-hint">אין העברות</div>`}
+          <div class="row-between"><b style="font-size:18px;">ההעברות של ${esc(firstName(op.name))}</b><button type="button" class="res-undo" data-result-pick-close>סגור ✕</button></div>
+          ${ol.length ? ol.map(t => t.from === resultsOtherPid ? trRow(t, t.to, relName("ל", t.toName), false) : trRow(t, t.from, relName("מ", t.fromName), false)).join("") : `<div class="pay-hint">אין העברות</div>`}
         </div>`;
     }
     // the action bar: one transfer of mine at a time, the next open one by default
@@ -10575,8 +10578,8 @@ function renderGameResultsScreen(gameId){
       const pending = mineList.filter(actionable).length;
       let who = "", btns = "", hint = "";
       if (focus.from === myPlayerId) {
-        who = focus.paid ? `₪${focus.amount} ל${esc(focus.toName)}${focus.confirmed ? " – התקבל ✓" : isLocked(focus) ? " – הועבר ✓" : " – שולם ✓"}`
-                         : `${g2("שלם", "שלמי")} <b>₪${focus.amount}</b> ל${esc(focus.toName)}`;
+        who = focus.paid ? `₪${focus.amount} ${esc(relName("ל", focus.toName))}${focus.confirmed ? " – התקבל ✓" : isLocked(focus) ? " – הועבר ✓" : " – שולם ✓"}`
+                         : `${g2("שלם", "שלמי")} <b>₪${focus.amount}</b> ${esc(relName("ל", focus.toName))}`;
         if (!isLocked(focus) && !focus.confirmed) {
           btns = resultBitButtonHtml(g, focus.to, focus.amount, focus.from);
           hint = focus.paid ? "אם הפתיחה נכשלה אפשר ללחוץ שוב" : "לחיצה פותחת את האפליקציה ומסמנת ששילמת";
@@ -10584,7 +10587,7 @@ function renderGameResultsScreen(gameId){
       } else if (!focus.paid) {
         who = `ממתין ש${esc(focus.fromName)} יעביר ₪${focus.amount}`;
       } else if (focus.confirmed || isLocked(focus)) {
-        who = `התקבלו ₪${focus.amount} מ${esc(focus.fromName)} ✓`;
+        who = `התקבלו ₪${focus.amount} ${esc(relName("מ", focus.fromName))} ✓`;
       } else {
         who = `${esc(focus.fromName)} העביר <b>₪${focus.amount}</b> – ${g2("אשר", "אשרי")} קבלה`;
         btns = [
@@ -10596,7 +10599,7 @@ function renderGameResultsScreen(gameId){
       barHtml = `
         <div class="res-act">
           <div class="res-bar-t"><span>${pending ? `נשארו ${pending} פעולות – בחרו העברה:` : "הכל סגור ✅"}</span></div>
-          ${mineList.length > 1 && pending ? `<div class="res-chips">${mineList.map(t => `<button type="button" class="res-chip${t === focus ? " on" : ""}${actionable(t) ? "" : " done"}" data-result-focus="${tKey(t)}">${t.from === myPlayerId ? `ל־${esc(t.toName)} <span class="m">−${t.amount}</span>` : `מ־${esc(t.fromName)} <span class="p">+${t.amount}</span>`} ${actionable(t) ? "" : "✓"}</button>`).join("")}</div>` : ""}
+          ${mineList.length > 1 && pending ? `<div class="res-chips">${mineList.map(t => `<button type="button" class="res-chip${t === focus ? " on" : ""}${actionable(t) ? "" : " done"}" data-result-focus="${tKey(t)}">${t.from === myPlayerId ? `${esc(relName("ל", t.toName))} <span class="m">−${t.amount}</span>` : `${esc(relName("מ", t.fromName))} <span class="p">+${t.amount}</span>`} ${actionable(t) ? "" : "✓"}</button>`).join("")}</div>` : ""}
           ${pending || resultsBarKey ? `<div class="res-bar-row"><div class="res-bar-who">${who}</div>${btns}</div>
           ${hint ? `<div class="res-bar-hint">${hint}</div>` : ""}` : ""}
         </div>`;
@@ -10608,7 +10611,7 @@ function renderGameResultsScreen(gameId){
 
   return `
     <div style="flex:1;min-height:0;display:flex;flex-direction:column;font-size:20px;">
-     <div style="flex:none;max-height:62%;overflow-y:auto;padding:6px 20px 0;">
+     <div data-keep-scroll="resTop" style="flex:none;max-height:62%;overflow-y:auto;padding:6px 20px 0;">
       ${topButtonHtml}
       ${isGroupPay ? "" : transfersHtml}
      </div>
@@ -13502,6 +13505,9 @@ function attachHandlers(){
     else { const me = el.querySelector("tr.me"); if (me) el.scrollTop = Math.max(0, me.offsetTop - 4); }   // first time: at my own row
     el.addEventListener("scroll", () => { tourInnerScroll[key] = el.scrollTop; }, {passive: true});
   });
+  // results screen: the chosen transfer's chip and row stay in view
+  app.querySelectorAll(".res-chip.on").forEach(el => el.scrollIntoView({inline: "center", block: "nearest"}));
+  app.querySelectorAll(".res-tr.sel").forEach(el => el.scrollIntoView({block: "nearest"}));
   app.querySelectorAll("[data-info-tip]").forEach(el => el.onclick = (e) => {
     e.stopPropagation();
     document.querySelectorAll(".info-tip").forEach(x => x.remove());
