@@ -8021,7 +8021,58 @@ function computeBalances(game){
 // transfers: someone owing 50 who is owed 50 pays just that one person); inside a group, and for
 // whoever is left (a small pot gap), the biggest debtor pays the biggest creditor. Exact
 // splitting is skipped for very large tables, which fall back to the plain greedy match.
+// The priority is the PAYERS: as few people as possible to each payer (ideally one). A receiver
+// may get from several. Tries, with 0, 1, 2... payers allowed to be split, whether every other
+// payer can pay a single creditor whole within what that creditor is owed; the split payers then
+// fill what is left (fewest transfers wins among equal splits). Too big a search falls back to
+// the fewest-total-transfers match below.
 function matchTransfers(debtors, creditors){
+  const fallback = () => matchTransfersFewest(debtors, creditors);
+  if (!debtors.length || !creditors.length || debtors.length > 14 || creditors.length > 14) return fallback();
+  const ds = debtors.map(d => ({id: d.id, amt: d.amt})).sort((a,b) => b.amt - a.amt);
+  const cs = creditors.map(c => ({id: c.id, amt: c.amt})).sort((a,b) => b.amt - a.amt);
+  const E = 0.005;
+  let budget = 300000;
+  for (let maxSplit = 0; maxSplit <= ds.length; maxSplit++) {
+    let best = null;
+    const cap = cs.map(c => c.amt), whole = new Array(ds.length).fill(-1);
+    const finish = () => {
+      const out = [], left = cap.map(x => x);
+      ds.forEach((d, i) => { if (whole[i] >= 0) out.push({from: d.id, to: cs[whole[i]].id, amount: Math.round(d.amt * 100) / 100}); });
+      const sp = ds.map((d, i) => ({id: d.id, amt: d.amt, i})).filter(x => whole[x.i] < 0).sort((a,b) => b.amt - a.amt);
+      let j = 0;
+      sp.forEach(d => {
+        let rem = d.amt;
+        while (rem > E) {
+          while (j < cs.length && left[j] <= E) j++;
+          if (j >= cs.length) break;
+          const a = Math.round(Math.min(rem, left[j]) * 100) / 100;
+          if (a > E) out.push({from: d.id, to: cs[j].id, amount: a});
+          rem -= a; left[j] -= a;
+        }
+      });
+      if (!best || out.length < best.length) best = out;
+    };
+    const dfs = (i, splits) => {
+      if (budget-- <= 0) return;
+      if (i === ds.length) { finish(); return; }
+      const seen = new Set();
+      for (let j = 0; j < cs.length; j++) {
+        if (cap[j] + E < ds[i].amt || seen.has(cap[j].toFixed(2))) continue;
+        seen.add(cap[j].toFixed(2));
+        cap[j] -= ds[i].amt; whole[i] = j;
+        dfs(i + 1, splits);
+        cap[j] += ds[i].amt; whole[i] = -1;
+      }
+      if (splits < maxSplit) dfs(i + 1, splits + 1);
+    };
+    dfs(0, 0);
+    if (budget <= 0) return fallback();
+    if (best) return best;
+  }
+  return fallback();
+}
+function matchTransfersFewest(debtors, creditors){
   const greedy = (ds, cs) => {
     ds = ds.map(x => ({...x})).sort((a,b) => b.amt - a.amt);
     cs = cs.map(x => ({...x})).sort((a,b) => b.amt - a.amt);
