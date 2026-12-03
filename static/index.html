@@ -7641,6 +7641,36 @@ function showConfirm(message, opts){
     el.onclick = (e) => { if (e.target === el) finish(o.outside); };
   });
 }
+// Super Admin only, results screen: record a transfer of any amount between two of the night's
+// players (e.g. one that was deleted by mistake); the night's open transfers are then recomputed from it.
+function showFreeTransferDialog(g){
+  return new Promise((resolve) => {
+    const el = document.createElement("div");
+    el.className = "custom-confirm";
+    const opts = (g.players || []).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+    el.innerHTML = `<div class="custom-confirm-box">
+      <div style="font-weight:700;">רישום העברה בסכום חופשי</div>
+      <div class="field"><label>מי העביר?</label><select data-ft-from>${opts}</select></div>
+      <div class="field"><label>למי?</label><select data-ft-to>${opts}</select></div>
+      <div class="field"><label>סכום (₪)</label><input type="number" inputmode="decimal" min="1" data-ft-amount placeholder="סכום"></div>
+      <div class="custom-confirm-actions">
+        <button class="btn btn-primary btn-block" data-ft-ok>רישום וחישוב מחדש</button>
+        <button class="btn btn-ghost btn-block" data-ft-cancel>ביטול</button>
+      </div>
+    </div>`;
+    document.body.appendChild(el);
+    const toSel = el.querySelector("[data-ft-to]");
+    if (toSel.options.length > 1) toSel.selectedIndex = 1;
+    const finish = (r) => { el.remove(); resolve(r); };
+    el.querySelector("[data-ft-cancel]").onclick = () => finish(null);
+    el.querySelector("[data-ft-ok]").onclick = () => {
+      const from = el.querySelector("[data-ft-from]").value, to = toSel.value;
+      const amount = Math.round(parseFloat(el.querySelector("[data-ft-amount]").value) * 100) / 100;
+      if (!from || !to || from === to || !(amount > 0)) { showAlert("בחרו שני שחקנים שונים והזינו סכום"); return; }
+      finish({from, to, amount});
+    };
+  });
+}
 function updateModal(partial){
   // Toggling a checkbox shouldn't jump the scroll back to the top - capture and
   // restore scroll positions of the modal and any inner scrollable list around the re-render.
@@ -10423,6 +10453,7 @@ function renderGameResultsScreen(gameId){
     transfersHtml = `
       <div class="section-title" style="padding:0;margin:6px 0 8px;font-size:19px;">מי מעביר למי</div>
       ${payerCardsHtml || `<div class="empty" style="padding:10px 0;font-size:21px;">אין תשלומים נדרשים</div>`}
+      ${isSuperAdmin() ? `<button type="button" class="btn btn-ghost btn-block" data-admin-free-transfer="${g.id}" style="margin:4px 0 12px;font-size:17px;">רישום העברה בסכום חופשי (Super Admin)</button>` : ""}
     `;
   }
 
@@ -13785,6 +13816,18 @@ function attachHandlers(){
         if (USE_RELATIONAL_API) await v2AddPlayerPayment(gameId, uid(), fromId, toId, amount, usedApp);
         else await mutateAndSave(() => { const g = getGame(gameId); if (!g.playerPayments) g.playerPayments = []; g.playerPayments.push({id:uid(), fromPlayerId: fromId, toPlayerId: toId, amount, ts: Date.now(), app: usedApp, confirmed: false}); });
       }
+    } catch(e) { showAlert(saveFailedText(e)); }
+    render();
+  });
+  app.querySelectorAll("[data-admin-free-transfer]").forEach(el => el.onclick = async () => {
+    if (!isSuperAdmin()) return;
+    const gameId = el.dataset.adminFreeTransfer;
+    const r = await showFreeTransferDialog(getGame(gameId));
+    if (!r) return;
+    el.disabled = true;
+    try {
+      if (USE_RELATIONAL_API) await v2AddPlayerPayment(gameId, uid(), r.from, r.to, r.amount);
+      else await mutateAndSave(() => { const g = getGame(gameId); if (!g.playerPayments) g.playerPayments = []; g.playerPayments.push({id: uid(), fromPlayerId: r.from, toPlayerId: r.to, amount: r.amount, ts: Date.now(), app: null, confirmed: false}); });
     } catch(e) { showAlert(saveFailedText(e)); }
     render();
   });
