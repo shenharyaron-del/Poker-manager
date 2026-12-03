@@ -10566,7 +10566,7 @@ function renderGameResultsScreen(gameId){
       barHtml = `
         <div class="res-act">
           <div class="res-bar-t"><span>${pending ? `נשארו ${pending} פעולות – בחרו העברה:` : "הכל סגור ✅"}</span></div>
-          ${mineList.length > 1 && pending ? `<div class="res-chips">${mineList.map(t => `<button type="button" class="res-chip${t === focus ? " on" : ""}${actionable(t) ? "" : " done"}" data-result-focus="${tKey(t)}">${t.from === myPlayerId ? `${esc(relName("ל", t.toName))} <span class="m">−${t.amount}</span>` : `${esc(relName("מ", t.fromName))} <span class="p">+${t.amount}</span>`} ${actionable(t) ? "" : "✓"}</button>`).join("")}</div>` : ""}
+          ${mineList.length > 1 && pending ? `<div class="res-chips">${mineList.map(t => `<button type="button" class="res-chip${t === focus ? " on" : ""}${actionable(t) ? "" : " done"}" data-result-focus="${tKey(t)}">${t.from === myPlayerId ? `${esc(relName("ל", t.toName))}` : `${esc(relName("מ", t.fromName))}`} ${actionable(t) ? "" : "✓"}</button>`).join("")}</div>` : ""}
           ${pending || resultsBarKey ? `<div class="res-bar-row"><div class="res-bar-who">${who}</div>${btns}</div>
           ${hint ? `<div class="res-bar-hint">${hint}</div>` : ""}` : ""}
         </div>`;
