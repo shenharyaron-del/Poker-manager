@@ -8744,6 +8744,19 @@ function scrollKey(el){
 }
 function render(){
   if (!appReady) return;
+  // The night was closed (by someone else) while transfers were ticked but not confirmed:
+  // save them rather than lose them.
+  if (nav.screen === "table" && nav.gameId) {
+    const gc = getGame(nav.gameId);
+    if (gc && gc.closed) {
+      for (const k of Object.keys(pnLastList)) {
+        const list = pnLastList[k];
+        if (!k.startsWith(nav.gameId + ":") || !list || !list.length) continue;
+        pnLastList[k] = [];
+        pnSaveAll(k, k.slice(nav.gameId.length + 1), list).then(() => { payNowOpen.delete(k); render(); });
+      }
+    }
+  }
   rememberNav();
   const app = document.getElementById("app");
   document.body.classList.toggle("table-screen", nav.screen === "table");
@@ -15032,6 +15045,7 @@ function attachHandlers(){
   // ☰ "סגור משחק" / "ביטול סגירת ערב" (table admins): asks first, then the same change as
   // the "ערב סגור" box. A closed night ticks and locks everyone's "סיימתי את הערב".
   setNightClosed = async (gameId, closing) => {
+    if (closing && !(await pnGuardLeave())) return;
     const sure = await showConfirm(closing
       ? "לסגור את המשחק לכולם? כל מי שעדיין בשולחן יעבור לסיום הערב (הזנת הז'יטונים שנשארו), בלי אפשרות לבטל."
       : "לבטל את סגירת הערב? השחקנים יוכלו להמשיך לשחק.",
@@ -15051,6 +15065,7 @@ function attachHandlers(){
     const gameId = el.dataset.toggleEndNight;
     const g = getGame(gameId);
     const checkbox = el.querySelector("input[type=checkbox]");
+    if (!g.closed && !(await pnGuardLeave())) { if (checkbox) checkbox.checked = false; return; }
     if (checkbox) checkbox.disabled = true;
     if (USE_RELATIONAL_API) {
       const closing = !g.closed;
