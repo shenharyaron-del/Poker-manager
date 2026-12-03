@@ -8021,56 +8021,44 @@ function computeBalances(game){
 // transfers: someone owing 50 who is owed 50 pays just that one person); inside a group, and for
 // whoever is left (a small pot gap), the biggest debtor pays the biggest creditor. Exact
 // splitting is skipped for very large tables, which fall back to the plain greedy match.
-// The priority is the PAYERS: as few people as possible to each payer (ideally one). A receiver
-// may get from several. Tries, with 0, 1, 2... payers allowed to be split, whether every other
-// payer can pay a single creditor whole within what that creditor is owed; the split payers then
-// fill what is left (fewest transfers wins among equal splits). Too big a search falls back to
-// the fewest-total-transfers match below.
+// Who pays whom, judged by (in this order): the most people any one payer has to pay (a payer
+// paying three is the worst case), how many transfers are under ₪5, how many payers have to
+// split at all, and the total number of transfers. A receiver may get from several. Every
+// transfer settles either the payer's whole remaining debt or the creditor's whole remaining
+// amount, so the search is over which creditor each payer is matched with next. A search that
+// gets too big keeps the best found so far, or falls back to the fewest-total-transfers match.
 function matchTransfers(debtors, creditors){
-  const fallback = () => matchTransfersFewest(debtors, creditors);
-  if (!debtors.length || !creditors.length || debtors.length > 14 || creditors.length > 14) return fallback();
+  if (!debtors.length || !creditors.length || debtors.length > 14 || creditors.length > 14) return matchTransfersFewest(debtors, creditors);
+  const E = 0.005, TINY = 5;
   const ds = debtors.map(d => ({id: d.id, amt: d.amt})).sort((a,b) => b.amt - a.amt);
   const cs = creditors.map(c => ({id: c.id, amt: c.amt})).sort((a,b) => b.amt - a.amt);
-  const E = 0.005;
-  let budget = 300000;
-  for (let maxSplit = 0; maxSplit <= ds.length; maxSplit++) {
-    let best = null;
-    const cap = cs.map(c => c.amt), whole = new Array(ds.length).fill(-1);
-    const finish = () => {
-      const out = [], left = cap.map(x => x);
-      ds.forEach((d, i) => { if (whole[i] >= 0) out.push({from: d.id, to: cs[whole[i]].id, amount: Math.round(d.amt * 100) / 100}); });
-      const sp = ds.map((d, i) => ({id: d.id, amt: d.amt, i})).filter(x => whole[x.i] < 0).sort((a,b) => b.amt - a.amt);
-      let j = 0;
-      sp.forEach(d => {
-        let rem = d.amt;
-        while (rem > E) {
-          while (j < cs.length && left[j] <= E) j++;
-          if (j >= cs.length) break;
-          const a = Math.round(Math.min(rem, left[j]) * 100) / 100;
-          if (a > E) out.push({from: d.id, to: cs[j].id, amount: a});
-          rem -= a; left[j] -= a;
-        }
-      });
-      if (!best || out.length < best.length) best = out;
-    };
-    const dfs = (i, splits) => {
-      if (budget-- <= 0) return;
-      if (i === ds.length) { finish(); return; }
-      const seen = new Set();
-      for (let j = 0; j < cs.length; j++) {
-        if (cap[j] + E < ds[i].amt || seen.has(cap[j].toFixed(2))) continue;
-        seen.add(cap[j].toFixed(2));
-        cap[j] -= ds[i].amt; whole[i] = j;
-        dfs(i + 1, splits);
-        cap[j] += ds[i].amt; whole[i] = -1;
-      }
-      if (splits < maxSplit) dfs(i + 1, splits + 1);
-    };
-    dfs(0, 0);
-    if (budget <= 0) return fallback();
-    if (best) return best;
-  }
-  return fallback();
+  const debt = ds.map(d => d.amt), cap = cs.map(c => c.amt), cnt = new Array(ds.length).fill(0), path = [];
+  let best = null, bestScore = null, budget = 400000, tiny = 0, edges = 0;
+  const cmp = (a, b) => { for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return a[k] - b[k]; return 0; };
+  const score = () => [Math.max(0, ...cnt), tiny, cnt.filter(x => x > 1).length, edges];
+  const dfs = () => {
+    if (budget-- <= 0) return;
+    let i = debt.findIndex(x => x > E);
+    if (i < 0 || !cap.some(x => x > E)) {
+      const sc = score();
+      if (!bestScore || cmp(sc, bestScore) < 0) { bestScore = sc; best = path.map(t => ({...t})); }
+      return;
+    }
+    if (bestScore && (Math.max(0, ...cnt) > bestScore[0])) return;
+    const order = cs.map((_, j) => j).filter(j => cap[j] > E)
+      .sort((x, y) => (Math.abs(cap[x] - debt[i]) < E ? -1 : 0) - (Math.abs(cap[y] - debt[i]) < E ? -1 : 0) || (cap[y] >= debt[i] - E) - (cap[x] >= debt[i] - E) || cap[y] - cap[x]);
+    const seen = new Set();
+    for (const j of order) {
+      const key = cap[j].toFixed(2); if (seen.has(key)) continue; seen.add(key);
+      const amt = Math.round(Math.min(debt[i], cap[j]) * 100) / 100;
+      debt[i] -= amt; cap[j] -= amt; cnt[i]++; edges++; const small = amt < TINY ? 1 : 0; tiny += small;
+      path.push({from: ds[i].id, to: cs[j].id, amount: amt});
+      dfs();
+      path.pop(); debt[i] += amt; cap[j] += amt; cnt[i]--; edges--; tiny -= small;
+    }
+  };
+  dfs();
+  return best || matchTransfersFewest(debtors, creditors);
 }
 function matchTransfersFewest(debtors, creditors){
   const greedy = (ds, cs) => {
