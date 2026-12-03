@@ -5374,7 +5374,7 @@ function payNowHtml(g, c, pid, rest, forOther){
     const paidSum = Math.round(paidRows.reduce((t, pp) => t + (pp.amount || 0), 0) * 100) / 100;
     const paidHtml = paidSum > 0 ? `<span class="pn-paid">שולם ₪${paidSum} ✓</span><button type="button" class="res-undo" data-pn-undo="${paidRows[paidRows.length - 1].id}" data-amount="${paidSum}">בטל רישום</button>` : "";
     return `<div class="pn-row${disabled && !isPend && !paidSum ? " off" : ""}">
-      <input type="checkbox" id="pn-${r.id}" data-pn-sel="${r.id}" data-pn-pid="${pid}" ${on ? "checked" : ""} ${disabled ? "disabled" : ""} aria-label="${esc(r.name)}">
+      <input type="checkbox" id="pn-${r.id}" data-pn-sel="${r.id}" data-pn-pid="${pid}" ${on || (r.left && r.toGet < 0.5 && paidSum > 0) ? "checked" : ""} ${disabled ? "disabled" : ""} aria-label="${esc(r.name)}">
       <label for="pn-${r.id}" class="pn-who"><bdi class="pn-nm">${esc(r.name)}</bdi>${meta}${ic}</label>
       ${paidHtml}${on ? `<span class="pn-val">₪${amt}</span>` : ""}${act}
     </div>`;
@@ -5395,6 +5395,7 @@ function payNowHtml(g, c, pid, rest, forOther){
 // Records a list of {to, amt} transfers from `from` (the "אישור העברה/העברות" button).
 async function pnSaveAll(k, from, list){
   const gameId = nav.gameId;
+  pnLastList[k] = [];   // a second tap / a second leave must never record the same list again
   for (const it of list) {
     try {
       if (USE_RELATIONAL_API) await v2AddPlayerPayment(gameId, uid(), from, it.to, it.amt);
@@ -5411,7 +5412,7 @@ async function pnGuardLeave(){
   for (const k of Object.keys(pnLastList)) {
     if (!k.startsWith(nav.gameId + ":") || !payNowOpen.has(k)) continue;
     const list = pnLastList[k] || [];
-    if (!list.length) continue;
+    if (!list.length || !Object.keys(payNowSel[k] || {}).length) continue;
     const pid = k.slice(nav.gameId.length + 1);
     const save = await showConfirm("יש העברה שסומנה ולא אושרה.\nלשמור ולצאת, או לצאת בלי לשמור?", {okLabel: "שמירה ויציאה", cancelLabel: "יציאה בלי לשמור", outside: null});
     if (save === null) return false;   // tapped outside: stay
@@ -14752,6 +14753,8 @@ function attachHandlers(){
   });
   app.querySelectorAll("[data-pn-confirm-all]").forEach(el => el.onclick = async (e) => {
     e.preventDefault();
+    if (el.dataset.busy) return;   // double tap: record once
+    el.dataset.busy = "1";
     await pnSaveAll(nav.gameId + ":" + el.dataset.pnConfirmAll, el.dataset.pnConfirmAll, JSON.parse(el.dataset.pnList || "[]"));
     payNowOpen.delete(nav.gameId + ":" + el.dataset.pnConfirmAll);
     render();
