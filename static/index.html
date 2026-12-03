@@ -5318,9 +5318,10 @@ function payNowRecipients(g, pid){
     const bought = (g.buyins || []).filter(b => b.playerId === p.id).reduce((t, b) => t + (b.amount || 0), 0);
     if (p.id in (g.cashouts || {})) {
       const toGet = Math.round(((g.cashouts[p.id].amount || 0) - bought + directPaidNet(g, p.id)) * 100) / 100;
-      if (toGet > 0.5) out.push({id: p.id, name: p.name, left: true, toGet});
+      const won = Math.round(((g.cashouts[p.id].amount || 0) - bought) * 100) / 100;   // what they left with (their profit), whatever was already paid
+      if (toGet > 0.5) out.push({id: p.id, name: p.name, left: true, toGet, won});
       // a player who left and was already paid in full by me stays in the list (as "שולם")
-      else if ((g.playerPayments || []).some(pp => pp.fromPlayerId === pid && pp.toPlayerId === p.id)) out.push({id: p.id, name: p.name, left: true, toGet: 0});
+      else if ((g.playerPayments || []).some(pp => pp.fromPlayerId === pid && pp.toPlayerId === p.id)) out.push({id: p.id, name: p.name, left: true, toGet: 0, won});
     } else if ((g.seats || []).includes(p.id) || bought > 0) {
       out.push({id: p.id, name: p.name, left: false, toGet: 0});
     }
@@ -5359,7 +5360,7 @@ function payNowHtml(g, c, pid, rest, forOther){
   const rows = recips.map(r => {
     const on = !!sel[r.id], isPend = r.id in pending, amt = alloc[r.id] || 0;
     const fem = playerIsFemale(g, c, r.id);
-    const meta = r.left ? `<span class="pn-meta">(${fem ? "יצאה" : "יצא"} ₪${Math.round(r.toGet)})</span>` : "";
+    const meta = r.left ? `<span class="pn-meta">(${fem ? "יצאה" : "יצא"} ₪${Math.round(r.won != null ? r.won : r.toGet)})</span>` : "";
     const ic = playerBitLink(g, r.id) ? bitTapIcon(15) : playerNoBit(g, r.id) ? payboxNameIcon(15) : "";
     const disabled = isPend || (!on && left < 0.5) || (r.left && r.toGet < 0.5);
     const noBit = playerNoBit(g, r.id);
