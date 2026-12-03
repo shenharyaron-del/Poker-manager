@@ -5397,6 +5397,8 @@ function payNowRecipients(g, pid){
     if (p.id in (g.cashouts || {})) {
       const toGet = Math.round(((g.cashouts[p.id].amount || 0) - bought + directPaidNet(g, p.id)) * 100) / 100;
       if (toGet > 0.5) out.push({id: p.id, name: p.name, left: true, toGet});
+      // a player who left and was already paid in full by me stays in the list (as "שולם")
+      else if ((g.playerPayments || []).some(pp => pp.fromPlayerId === pid && pp.toPlayerId === p.id)) out.push({id: p.id, name: p.name, left: true, toGet: 0});
     } else if ((g.seats || []).includes(p.id) || bought > 0) {
       out.push({id: p.id, name: p.name, left: false, toGet: 0});
     }
@@ -5437,7 +5439,7 @@ function payNowHtml(g, c, pid, rest, forOther){
     const fem = playerIsFemale(g, c, r.id);
     const meta = r.left ? `<span class="pn-meta">(${fem ? "יצאה" : "יצא"} ₪${Math.round(r.toGet)})</span>` : "";
     const ic = playerBitLink(g, r.id) ? bitTapIcon(15) : playerNoBit(g, r.id) ? payboxNameIcon(15) : "";
-    const disabled = isPend || (!on && left < 0.5);
+    const disabled = isPend || (!on && left < 0.5) || (r.left && r.toGet < 0.5);
     const noBit = playerNoBit(g, r.id);
     let act = "";
     if (on && forOther) act = amt > 0
