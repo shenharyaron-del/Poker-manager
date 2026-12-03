@@ -5427,8 +5427,13 @@ function payNowHtml(g, c, pid, rest, forOther){
 }
 // Copies quietly, inside the tap itself (the page is about to leave for the payment app).
 function copyQuiet(text){
-  const fallback = () => { try { const t = document.createElement("textarea"); t.value = text; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;top:-100px;opacity:0;"; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); } catch(e) {} };
-  try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(fallback); else fallback(); } catch(e) { fallback(); }
+  // Synchronously first (execCommand, inside the tap): the async clipboard write is cut off when the
+  // tap also opens another app (Bit / PayBox) - the page loses focus before it finishes - and then
+  // nothing was copied, so only some phones got the amount bubble over the keyboard.
+  let ok = false;
+  try { const t = document.createElement("textarea"); t.value = text; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;top:-100px;opacity:0;"; document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length); ok = document.execCommand("copy"); t.remove(); } catch(e) {}
+  if (ok) return;
+  try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => {}); } catch(e) {}
 }
 // Reads a QR code off a picture (a screenshot or photo of Bit's QR): the phone's own
 // detector where there is one, else jsQR (loaded only now, from /static/vendor).
