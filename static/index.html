@@ -1255,7 +1255,11 @@ html:not(.theme-light) .fb-note{color:#fda4af;}
 .res-other-btn{display:block;width:100%;background:none;border:1px dashed var(--card-b);color:var(--muted);border-radius:12px;padding:9px;font:inherit;font-size:15px;margin:6px 0;cursor:pointer;}
 .res-pick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;}
 .res-pick button{background:var(--card);border:1px solid var(--card-b);color:var(--text);border-radius:16px;padding:6px 12px;font:inherit;font-size:15px;cursor:pointer;}
-.res-bar{flex:none;padding:8px 16px 12px;background:var(--bg,var(--card));border-top:2px solid var(--gold);box-shadow:0 -6px 14px rgba(0,0,0,.2);}
+.res-act{border-top:1.5px dashed var(--gold);margin-top:8px;padding-top:8px;}
+.res-chip .m,.res-chip .p{font-weight:800;}
+.res-chip .m{color:#be123c;}
+.res-chip .p{color:#15803d;}
+.res-chip.on .m,.res-chip.on .p{color:inherit;}
 .res-chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;padding-bottom:2px;}
 .res-chip{flex:none;border:1.5px solid var(--card-b);background:transparent;color:var(--text);border-radius:16px;padding:5px 11px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap;}
 .res-chip.done{opacity:.65;}
@@ -10584,19 +10588,21 @@ function renderGameResultsScreen(gameId){
         hint = "האישור לא חובה – מי ששילם כבר מסומן כמי ששילם";
       }
       barHtml = `
-        <div class="res-bar">
+        <div class="res-act">
           <div class="res-bar-t"><span>${pending ? `נשארו ${pending} פעולות – בחרו העברה:` : "הכל סגור ✅"}</span></div>
-          ${mineList.length > 1 ? `<div class="res-chips">${mineList.map(t => `<button type="button" class="res-chip${t === focus ? " on" : ""}${actionable(t) ? "" : " done"}" data-result-focus="${tKey(t)}">${t.from === myPlayerId ? "→ " + esc(t.toName) : "← " + esc(t.fromName)} ${actionable(t) ? "" : "✓"}</button>`).join("")}</div>` : ""}
+          ${mineList.length > 1 ? `<div class="res-chips">${mineList.map(t => `<button type="button" class="res-chip${t === focus ? " on" : ""}${actionable(t) ? "" : " done"}" data-result-focus="${tKey(t)}">${t.from === myPlayerId ? `ל־${esc(t.toName)} <span class="m">−${t.amount}</span>` : `מ־${esc(t.fromName)} <span class="p">+${t.amount}</span>`} ${actionable(t) ? "" : "✓"}</button>`).join("")}</div>` : ""}
           <div class="res-bar-row"><div class="res-bar-who">${who}</div>${btns}</div>
           ${hint ? `<div class="res-bar-hint">${hint}</div>` : ""}
         </div>`;
     }
+    // the action area sits inside the personal card (not a bar of its own)
+    if (barHtml && heroHtml) { heroHtml = heroHtml.replace(/<\/div>\s*$/, barHtml + "</div>"); barHtml = ""; }
     transfersHtml = heroHtml + otherHtml;
   }
 
   return `
     <div style="flex:1;min-height:0;display:flex;flex-direction:column;font-size:20px;">
-     <div style="flex:none;max-height:48%;overflow-y:auto;padding:6px 20px 0;">
+     <div style="flex:none;max-height:62%;overflow-y:auto;padding:6px 20px 0;">
       ${topButtonHtml}
       ${isGroupPay ? "" : transfersHtml}
      </div>
@@ -10613,7 +10619,6 @@ function renderGameResultsScreen(gameId){
       })()}
       <button class="btn btn-ghost btn-block" data-open-my-stats style="font-size:22px;margin-top:16px;display:flex;align-items:center;justify-content:center;gap:6px;">${icon('bar')} הביצועים שלי</button>
      </div>
-      ${barHtml}
     </div>
   `;
 }
