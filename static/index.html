@@ -8015,26 +8015,64 @@ function computeBalances(game){
   });
   return balances;
 }
+// Who pays whom, with as few transfers as possible (and so as few per player). Debtors and
+// creditors are [{id, amt}] with positive amounts. First the people are split into the largest
+// number of groups that settle among themselves exactly (each group of k needs only k-1
+// transfers: someone owing 50 who is owed 50 pays just that one person); inside a group, and for
+// whoever is left (a small pot gap), the biggest debtor pays the biggest creditor. Exact
+// splitting is skipped for very large tables, which fall back to the plain greedy match.
+function matchTransfers(debtors, creditors){
+  const greedy = (ds, cs) => {
+    ds = ds.map(x => ({...x})).sort((a,b) => b.amt - a.amt);
+    cs = cs.map(x => ({...x})).sort((a,b) => b.amt - a.amt);
+    const out = []; let i = 0, j = 0;
+    while (i < ds.length && j < cs.length) {
+      const amt = Math.round(Math.min(ds[i].amt, cs[j].amt) * 100) / 100;
+      if (amt > 0.005) out.push({from: ds[i].id, to: cs[j].id, amount: amt});
+      ds[i].amt -= amt; cs[j].amt -= amt;
+      if (ds[i].amt <= 0.005) i++;
+      if (cs[j].amt <= 0.005) j++;
+    }
+    return out;
+  };
+  const people = [...debtors.map(d => ({id: d.id, v: -d.amt, debtor: true})), ...creditors.map(c => ({id: c.id, v: c.amt, debtor: false}))];
+  const n = people.length;
+  if (n > 12 || !debtors.length || !creditors.length) return greedy(debtors, creditors);
+  const full = (1 << n) - 1, sum = new Array(1 << n).fill(0);
+  for (let m = 1; m <= full; m++) { const b = 31 - Math.clz32(m & -m); sum[m] = sum[m & (m - 1)] + people[b].v; }
+  const zero = m => Math.abs(sum[m]) < 0.5;
+  const best = new Int8Array(1 << n), pick = new Int32Array(1 << n);
+  for (let m = 1; m <= full; m++) {
+    const low = m & -m;
+    best[m] = best[m ^ low]; pick[m] = 0;
+    for (let sub = m; sub; sub = (sub - 1) & m) {
+      if (!(sub & low) || !zero(sub)) continue;
+      const v = best[m ^ sub] + 1;
+      if (v > best[m]) { best[m] = v; pick[m] = sub; }
+    }
+  }
+  const out = []; let m = full, rest = 0;
+  while (m) {
+    const sub = pick[m];
+    if (!sub) { rest |= m & -m; m ^= m & -m; continue; }
+    const grp = people.filter((_, k) => sub & (1 << k));
+    out.push(...greedy(grp.filter(x => x.debtor).map(x => ({id: x.id, amt: -x.v})), grp.filter(x => !x.debtor).map(x => ({id: x.id, amt: x.v}))));
+    m ^= sub;
+  }
+  if (rest) {
+    const grp = people.filter((_, k) => rest & (1 << k));
+    out.push(...greedy(grp.filter(x => x.debtor).map(x => ({id: x.id, amt: -x.v})), grp.filter(x => !x.debtor).map(x => ({id: x.id, amt: x.v}))));
+  }
+  return out;
+}
 function settleTransactions(balances, players){
   const creditors = [], debtors = [];
   Object.entries(balances).forEach(([id,b])=>{
     if (b.profit > 0.005) creditors.push({id, amt:b.profit});
     else if (b.profit < -0.005) debtors.push({id, amt:-b.profit});
   });
-  creditors.sort((a,b)=>b.amt-a.amt);
-  debtors.sort((a,b)=>b.amt-a.amt);
   const nameOf = id => (players.find(p=>p.id===id)||{}).name || "?";
-  const txns = [];
-  let ci=0, di=0;
-  while(ci<creditors.length && di<debtors.length){
-    const c=creditors[ci], d=debtors[di];
-    const amt = Math.min(c.amt, d.amt);
-    if (amt > 0.005) txns.push({from:d.id, fromName:nameOf(d.id), to:c.id, toName:nameOf(c.id), amount:Math.round(amt*100)/100});
-    c.amt -= amt; d.amt -= amt;
-    if (c.amt <= 0.005) ci++;
-    if (d.amt <= 0.005) di++;
-  }
-  return txns;
+  return matchTransfers(debtors, creditors).map(t => ({from:t.from, fromName:nameOf(t.from), to:t.to, toName:nameOf(t.to), amount:t.amount}));
 }
 
 // Every cashed-out game this player has in this community, oldest first, each with their
@@ -8234,19 +8272,7 @@ function computeSettlementTransfers(game){
     if (bal < -0.5) debtors.push({id, amt: -bal});
     else if (bal > 0.5) creditors.push({id, amt: bal});
   });
-  debtors.sort((a,b) => b.amt - a.amt);
-  creditors.sort((a,b) => b.amt - a.amt);
-
-  const remaining = [];
-  let i = 0, j = 0;
-  while (i < debtors.length && j < creditors.length) {
-    const pay = Math.round(Math.min(debtors[i].amt, creditors[j].amt) * 100) / 100;
-    if (pay > 0) remaining.push({ from: debtors[i].id, to: creditors[j].id, amount: pay });
-    debtors[i].amt -= pay;
-    creditors[j].amt -= pay;
-    if (debtors[i].amt < 0.5) i++;
-    if (creditors[j].amt < 0.5) j++;
-  }
+  const remaining = matchTransfers(debtors, creditors);
 
   return { remaining, alreadyPaid: directPayments };
 }
