@@ -5385,7 +5385,8 @@ function payAppButtonsHtml(g, toPid, amount){
 // (player_payments, the same rows the results screen's "עבר" ticks use).
 let payNowOpen = new Set();   // `${gameId}:${pid}` keys whose list is open
 let payNowSel = {};           // key -> {recipientId: true}
-let payNowPending = {};       // key -> {recipientId: amount} app opened, waiting for "אשר"
+let pnLastList = {};          // key -> [{to, amt}] ticked transfers (forOther) as last drawn
+let payNowPending = {};     // key -> {recipientId: amount} app opened, waiting for "אשר"
 // Who can still get money from `pid` now: someone who left is listed while what they
 // still have to receive is positive (zeroed / owing players are not); someone still at the
 // table is always listed.
@@ -5442,8 +5443,7 @@ function payNowHtml(g, c, pid, rest, forOther){
     const disabled = isPend || (!on && left < 0.5) || (r.left && r.toGet < 0.5);
     const noBit = playerNoBit(g, r.id);
     let act = "";
-    if (on && forOther) act = amt > 0
-      ? `<button type="button" class="btn btn-primary btn-sm" style="padding:4px 10px;font-size:15px;" data-pn-record="${r.id}" data-pn-pid="${pid}" data-amt="${amt}">רישום</button>` : "";
+    if (on && forOther) act = "";
     else if (on) act = isPend
       ? `<button type="button" class="btn btn-primary btn-sm" style="padding:4px 10px;font-size:15px;" data-pn-confirm="${r.id}" data-pn-pid="${pid}">שולם ✓</button>`
       : amt > 0 ? (noBit
@@ -5459,11 +5459,45 @@ function payNowHtml(g, c, pid, rest, forOther){
     </div>`;
   }).join("");
   const total = Math.round(rest * 100) / 100;
-  const summary = left < 0.5 ? (forOther ? `הכול הוקצה · לחצו "רישום" על כל העברה שבוצעה` : `הכול הוקצה · פתיחת ביט / פייבוקס מסמנת "שולם" אוטומטית`)
+  const summary = left < 0.5 ? (forOther ? `הכול הוקצה · לחצו "אישור העברה" כדי לשמור` : `הכול הוקצה · פתיחת ביט / פייבוקס מסמנת "שולם" אוטומטית`)
     : `נשאר ₪${Math.round(left)} מתוך ₪${Math.round(total)} - בחרו עוד שחקן`;
-  return `<div class="pn pn-box"><div class="pn-head"><b>למי להעביר?</b><a href="#" class="pn-link" data-pn-toggle="${pid}">סגור</a></div>
+  // forOther: ticking is enough - "אישור העברה/העברות" up top records every ticked transfer at once
+  const pendingRec = forOther ? recips.filter(r => sel[r.id] && (alloc[r.id] || 0) > 0).map(r => ({to: r.id, amt: alloc[r.id]})) : [];
+  if (forOther) pnLastList[key] = pendingRec; else delete pnLastList[key];
+  const headLink = pendingRec.length
+    ? `<a href="#" class="pn-link" data-pn-confirm-all="${pid}" data-pn-list='${esc(JSON.stringify(pendingRec))}'>${pendingRec.length > 1 ? "אישור העברות" : "אישור העברה"}</a>`
+    : `<a href="#" class="pn-link" data-pn-toggle="${pid}">סגור</a>`;
+  return `<div class="pn pn-box"><div class="pn-head"><b>למי להעביר?</b>${headLink}</div>
     <div class="pn-list">${rows || `<div class="pn-empty">אין כרגע למי להעביר</div>`}</div>
     <div class="pn-sum">${summary}</div></div>`;
+}
+// Records a list of {to, amt} transfers from `from` (the "אישור העברה/העברות" button).
+async function pnSaveAll(k, from, list){
+  const gameId = nav.gameId;
+  for (const it of list) {
+    try {
+      if (USE_RELATIONAL_API) await v2AddPlayerPayment(gameId, uid(), from, it.to, it.amt);
+      else await mutateAndSave(() => { const g = getGame(gameId); if (!g.playerPayments) g.playerPayments = []; g.playerPayments.push({id: uid(), fromPlayerId: from, toPlayerId: it.to, amount: it.amt, ts: Date.now()}); });
+    } catch(e) { showAlert(saveFailedText(e)); return false; }
+    if (payNowSel[k]) delete payNowSel[k][it.to];
+  }
+  return true;
+}
+// Leaving the screen with ticked-but-unconfirmed transfers: ask - save and leave, or leave
+// without saving. Resolves true when it's fine to go on.
+async function pnGuardLeave(){
+  if (nav.screen !== "table" || !nav.gameId) return true;
+  for (const k of Object.keys(pnLastList)) {
+    if (!k.startsWith(nav.gameId + ":") || !payNowOpen.has(k)) continue;
+    const list = pnLastList[k] || [];
+    if (!list.length) continue;
+    const pid = k.slice(nav.gameId.length + 1);
+    const save = await showConfirm("יש העברה שסומנה ולא אושרה.\nלשמור ולצאת, או לצאת בלי לשמור?", {okLabel: "שמירה ויציאה", cancelLabel: "יציאה בלי לשמור", outside: null});
+    if (save === null) return false;   // tapped outside: stay
+    if (save) { if (!(await pnSaveAll(k, pid, list))) return false; }
+    else { payNowSel[k] = {}; pnLastList[k] = []; }
+  }
+  return true;
 }
 // Copies quietly, inside the tap itself (the page is about to leave for the payment app).
 function copyQuiet(text){
@@ -14084,12 +14118,12 @@ function attachHandlers(){
       window.open("https://wa.me/?text=" + encodeURIComponent(text + " - " + url), "_blank", "noopener");
     }
   };
-  const backHome = app.querySelector("[data-back-home]"); if (backHome) backHome.onclick = () => go("home");
+  const backHome = app.querySelector("[data-back-home]"); if (backHome) backHome.onclick = async () => { if (await pnGuardLeave()) go("home"); };
   // querySelectorAll, not querySelector - the table screen's carousel mounts every page
   // at once (player/table, plus admin for a table admin - see render()), each with its
   // own back arrow in its own header; binding only the first match left every arrow
   // except whichever one happened to be first in DOM order doing nothing when tapped.
-  app.querySelectorAll("[data-back-community]").forEach(el => el.onclick = () => go("community", {communityId: el.dataset.backCommunity}));
+  app.querySelectorAll("[data-back-community]").forEach(el => el.onclick = async () => { if (await pnGuardLeave()) go("community", {communityId: el.dataset.backCommunity}); });
   app.querySelectorAll("[data-crumb-home]").forEach(el => el.onclick = () => go("home"));
   app.querySelectorAll("[data-install-app]").forEach(el => el.onclick = (e) => { e.stopPropagation(); startInstall(); });
   app.querySelectorAll("[data-open-pot-fix]").forEach(el => el.onclick = () => openModal({type: "potFix", gameId: nav.gameId}));
@@ -14488,8 +14522,9 @@ function attachHandlers(){
   app.querySelectorAll("[data-table-view]").forEach(el => el.onclick = () => { setTableView(el.dataset.tableView); render(); });
   tabSlideIn = null;
   attachTabSwipe(app);
-  app.querySelectorAll("[data-game-tab]").forEach(el => el.onclick = () => {
+  app.querySelectorAll("[data-game-tab]").forEach(el => el.onclick = async () => {
     const t = el.dataset.gameTab;
+    if (t !== curTabKey() && !(await pnGuardLeave())) return;
     noteTabLeave(t);
     applyTabKey(t);
     render();
@@ -14839,6 +14874,12 @@ function attachHandlers(){
       else await mutateAndSave(() => { const g = getGame(gameId); if (!g.playerPayments) g.playerPayments = []; g.playerPayments.push({id: uid(), fromPlayerId: from, toPlayerId: to, amount: amt, ts: Date.now()}); });
     } catch(e) { showAlert(saveFailedText(e)); el.disabled = false; return; }
     if (payNowSel[k]) delete payNowSel[k][to];
+    render();
+  });
+  app.querySelectorAll("[data-pn-confirm-all]").forEach(el => el.onclick = async (e) => {
+    e.preventDefault();
+    await pnSaveAll(nav.gameId + ":" + el.dataset.pnConfirmAll, el.dataset.pnConfirmAll, JSON.parse(el.dataset.pnList || "[]"));
+    payNowOpen.delete(nav.gameId + ":" + el.dataset.pnConfirmAll);
     render();
   });
   app.querySelectorAll("[data-pn-confirm]").forEach(el => el.onclick = async () => {
