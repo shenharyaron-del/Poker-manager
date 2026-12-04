@@ -5369,8 +5369,8 @@ function payNowHtml(g, c, pid, rest, forOther){
     else if (on) act = isPend
       ? `<button type="button" class="btn btn-primary btn-sm" style="padding:4px 10px;font-size:15px;" data-pn-confirm="${r.id}" data-pn-pid="${pid}">שולם ✓</button>`
       : amt > 0 ? (noBit
-        ? `<button type="button" class="btn btn-sm btn-blue pn-pb" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:15px;" data-pn-pay="${r.id}" data-pn-pid="${pid}" data-amt="${amt}"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</button>`
-        : `<button type="button" class="btn btn-sm" style="${btnSt}" data-pn-pay="${r.id}" data-pn-pid="${pid}" data-amt="${amt}">${playerBitLink(g, r.id) ? bitTapIcon(16) : `<img src="/static/bit-icon.png" style="height:16px;width:auto;display:block;">`} ביט</button>`) : "";
+        ? `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue pn-pb" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:15px;text-decoration:none;" data-pn-pay="${r.id}" data-pn-pid="${pid}" data-amt="${amt}"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</a>`
+        : `<a href="${esc(playerBitLink(g, r.id) || "bit://")}" class="btn btn-sm" style="${btnSt}text-decoration:none;" data-pn-pay="${r.id}" data-pn-pid="${pid}" data-amt="${amt}">${playerBitLink(g, r.id) ? bitTapIcon(16) : `<img src="/static/bit-icon.png" style="height:16px;width:auto;display:block;">`} ביט</a>`) : "";
     const paidRows = (g.playerPayments || []).filter(pp => pp.fromPlayerId === pid && pp.toPlayerId === r.id);
     const paidSum = Math.round(paidRows.reduce((t, pp) => t + (pp.amount || 0), 0) * 100) / 100;
     const paidHtml = paidSum > 0 ? `<span class="pn-paid">שולם ₪${paidSum} ✓</span><button type="button" class="res-undo" data-pn-undo="${paidRows[paidRows.length - 1].id}" data-amount="${paidSum}">בטל רישום</button>` : "";
@@ -14722,15 +14722,14 @@ function attachHandlers(){
   app.querySelectorAll("[data-pn-pay]").forEach(el => el.onclick = () => {
     const k = pnKey(el), to = el.dataset.pnPay, amt = parseFloat(el.dataset.amt);
     if (!amt || amt <= 0) return;
-    const g = getGame(nav.gameId);
     copyQuiet(String(Math.round(amt * 100) / 100));
-    const target = el.classList.contains("pn-pb") ? "https://links.payboxapp.com" : (playerBitLink(g, to) || "bit://");
+    // the <a href> opens the app by itself, inside this tap (same as the results screen) -
+    // no redraw or script navigation before it, so the phone treats the copy + open as one tap
     // opening the app records the transfer as paid right away (no confirmation step); the
     // request is queued so it survives the switch to the payment app
     queueResultPay({kind: "pay", gameId: nav.gameId, id: uid(), from: el.dataset.pnPid, to, amount: amt, app: el.classList.contains("pn-pb") ? "paybox" : "bit"});
     if (payNowSel[k]) delete payNowSel[k][to];
-    render();
-    window.location.href = target;
+    setTimeout(render, 400);
   });
   app.querySelectorAll("[data-pn-undo]").forEach(el => el.onclick = async () => {
     const gameId = nav.gameId, paymentId = el.dataset.pnUndo;
