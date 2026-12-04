@@ -9165,6 +9165,43 @@ function clubCreatedKey(c){
   gamesForCommunity(c.id).forEach(g => { if (g.date && g.date < key) key = g.date; });
   return key;
 }
+// ---------- Bit link test panel (home screen, Super Admin) ----------
+// Temporary: pick a player with a saved Bit link and open Bit on them in four ways - the link with
+// an amount in ?amount= / ?sum= / ?price=, and the plain link - to see which one (if any) Bit
+// fills the amount from. Plain links on purpose: nothing is copied, so a number that shows up in
+// Bit can only have come from the link.
+let bitTestPid = null;
+let bitTestAmount = "50";
+function bitTestPlayers(){
+  const seen = {}, out = [];
+  (state.communities || []).forEach(c => (c.roster || []).forEach(p => {
+    if (!p.clientId || seen[p.clientId]) return;
+    const link = parseBitLink(getGlobalPlayer(p.clientId).bitLink);
+    if (link) { seen[p.clientId] = true; out.push({id: p.clientId, name: p.name, link}); }
+  }));
+  const me = parseBitLink(getGlobalPlayer(myIdentity.id).bitLink);
+  if (me && !seen[myIdentity.id]) out.unshift({id: myIdentity.id, name: myIdentity.name || "אני", link: me});
+  return out;
+}
+function bitTestHref(link, param, amount){
+  const a = String(amount || "").trim();
+  if (!param || !a) return link;
+  return link + (link.includes("?") ? "&" : "?") + param + "=" + encodeURIComponent(a);
+}
+function bitTestHtml(){
+  const players = bitTestPlayers();
+  if (!players.length) return `<div class="card" style="margin-bottom:14px;"><div class="flex1"><div class="name">בדיקת קישור ביט</div><div class="meta">אין שחקן עם קישור ביט שמור</div></div></div>`;
+  const cur = players.find(x => x.id === bitTestPid) || players[0];
+  const btn = (param, label) => `<a href="${esc(bitTestHref(cur.link, param, bitTestAmount))}" data-bit-test="${param}" class="btn btn-sm flex1" style="background:#0070E0;color:#fff;text-align:center;text-decoration:none;white-space:nowrap;">${label}</a>`;
+  return `<div class="card" style="display:block;margin-bottom:14px;" data-bit-test-box>
+    <div class="name" style="margin-bottom:8px;">בדיקת קישור ביט</div>
+    <div style="display:flex;gap:8px;margin-bottom:8px;">
+      <select data-bit-test-player style="flex:2;min-width:0;">${players.map(x => `<option value="${esc(x.id)}"${x.id === cur.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
+      <input type="number" inputmode="decimal" data-bit-test-amount value="${esc(bitTestAmount)}" style="flex:1;min-width:0;" aria-label="סכום">
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">${btn("amount", "amount")}${btn("sum", "sum")}${btn("price", "price")}${btn("", "בלי סכום")}</div>
+  </div>`;
+}
 function renderHome(){
   // Only show communities this device actually belongs to - created it, or is linked to
   // a roster entry in it (self-joined via invite link). Super Admin sees everything,
@@ -9228,7 +9265,7 @@ function renderHome(){
         מועדון מאגד את כל חברי המועדון שלכם - ותחתיו נפתחים ערבי המשחק (השולחנות) שלהם.
       </div>
     </div>
-    <div class="px5" style="margin-bottom:80px;">${passkeyOfferHtml()}${cards}<div class="terms-link"><a href="${esc(contactMailto())}">✉️ צור קשר</a><span class="terms-sep">·</span><button type="button" data-open-terms>תנאי השימוש ומדיניות הפרטיות</button></div></div>
+    <div class="px5" style="margin-bottom:80px;">${isSuperAdmin() ? bitTestHtml() : ""}${passkeyOfferHtml()}${cards}<div class="terms-link"><a href="${esc(contactMailto())}">✉️ צור קשר</a><span class="terms-sep">·</span><button type="button" data-open-terms>תנאי השימוש ומדיניות הפרטיות</button></div></div>
   `;
 }
 
@@ -13321,6 +13358,16 @@ function attachHandlers(){
       updateModal({sending:false, error:e.message});
     }
   });
+  // Bit link test panel: changing the player / amount only rewrites the four links in place
+  const bitTestSync = () => {
+    const cur = bitTestPlayers().find(x => x.id === bitTestPid) || bitTestPlayers()[0];
+    if (!cur) return;
+    app.querySelectorAll("[data-bit-test]").forEach(a => { a.href = bitTestHref(cur.link, a.dataset.bitTest, bitTestAmount); });
+  };
+  const bitTestSel = app.querySelector("[data-bit-test-player]");
+  if (bitTestSel) bitTestSel.onchange = () => { bitTestPid = bitTestSel.value; bitTestSync(); };
+  const bitTestAmt = app.querySelector("[data-bit-test-amount]");
+  if (bitTestAmt) bitTestAmt.oninput = () => { bitTestAmount = bitTestAmt.value; bitTestSync(); };
   app.querySelectorAll("[data-open-community]").forEach(el => el.onclick = () => go("community", {communityId: el.dataset.openCommunity}));
   attachClubSwipe();
   app.querySelectorAll(".club-act").forEach(b => b.addEventListener("click", () => { openClubSwipeId = null; }));
