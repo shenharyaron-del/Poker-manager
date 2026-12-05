@@ -9923,7 +9923,11 @@ function renderPlayerScreen(gameId){
     const meId = myPlayerId;
     const from = pp.fromPlayerId === meId ? g2("אתה העברת", "את העברת") : `<bdi>${playerNameOf(pp.fromPlayerId)}</bdi> ${isFemale(pp.fromPlayerId) ? "העבירה" : "העביר"}`;
     const to = pp.toPlayerId === meId ? "לך" : `ל<bdi>${playerNameOf(pp.toPlayerId)}</bdi>`;
-    return `<div class="tf-row"><span class="tf-t">${pp.ts ? fmtTime(pp.ts) : ""}</span><span class="tf-n">${from} <b>${pp.amount} שח</b> ${to}</span></div>`;
+    // my own outgoing transfer: open Bit / PayBox on the recipient again (nothing is recorded twice)
+    const again = (pp.fromPlayerId === meId && pp.amount > 0) ? (playerNoBit(g, pp.toPlayerId)
+      ? `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-copy-amount="${pp.amount}" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:14px;text-decoration:none;"><img src="/static/paybox-icon.png" style="height:14px;width:auto;display:block;"> שוב</a>`
+      : `<a href="${esc(playerBitLink(g, pp.toPlayerId) || "bit://")}" class="btn btn-sm" data-copy-amount="${pp.amount}" style="background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:14px;text-decoration:none;"><img src="/static/bit-icon.png" style="height:14px;width:auto;display:block;"> שוב</a>`) : "";
+    return `<div class="tf-row"><span class="tf-t">${pp.ts ? fmtTime(pp.ts) : ""}</span><span class="tf-n">${from} <b>${pp.amount} שח</b> ${to}</span>${again}</div>`;
   }).join("");
   const transfersFrameHtml = transferRows ? `<fieldset class="leave-frame tf-frame"><legend>העברות</legend>${transferRows}<div class="tf-note">ההעברות נשמרות ויחושבו בסוף הערב</div></fieldset>` : "";
   let cashedOutInfoHtml = "";
