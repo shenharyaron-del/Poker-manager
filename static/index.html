@@ -5269,14 +5269,14 @@ function playerBitLink(g, pid){
 // players with a Bit link get bitTapIcon).
 function payboxNameIcon(size){ return `<span class="pb-name-ic" style="--s:${size}px" title="אין לו ביט - מקבל בפייבוקס"><img src="/static/paybox-icon.png" alt="פייבוקס"></span>`; }
 function bitTapIcon(size){ return `<span class="bit-tap" style="--s:${size}px" title="שמר קישור ביט"><img src="/static/bit-icon.png" alt="ביט"><i>👉</i></span>`; }
-function resultBitButtonHtml(g, toPid, amount, fromPid){
+function resultBitButtonHtml(g, toPid, amount, fromPid, alreadyPaid){
   const amt = String(Math.round((Number(amount) || 0) * 100) / 100);
   const link = playerBitLink(g, toPid);
   const inner = `<img src="/static/bit-icon.png" style="height:16px;width:auto;display:block;"> ביט`;
   const st = `background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:4px 10px;font-size:15px;`;
   // opening the app doesn't tick anything - the player ticks the box themselves; the app that
   // was opened is only remembered (see data-result-pay-app) and goes with the tick
-  const rec = app => fromPid ? ` data-result-pay-app="${app}" data-from="${fromPid}" data-to="${toPid}"` : "";
+  const rec = app => fromPid ? ` data-result-pay-app="${app}" data-from="${fromPid}" data-to="${toPid}"${alreadyPaid ? ' data-result-paid="1"' : ""}` : "";
   const pbBtn = `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-copy-amount="${amt}"${rec("paybox")} style="display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:4px 10px;font-size:15px;"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</a>`;
   if (link) return `<a href="${esc(link)}" class="btn btn-sm" data-copy-amount="${amt}"${rec("bit")} style="${st}">${bitTapIcon(16)} ביט</a>`;
   if (playerNoBit(g, toPid)) return pbBtn;
@@ -10507,7 +10507,7 @@ function renderGameResultsScreen(gameId){
     // turned out to be someone else's.
     const order = id => { const k = (synthGame.players || []).findIndex(pl => pl.id === id); return k === -1 ? 9999 : k; };
     txns.sort((a, b) => order(a.from) - order(b.from) || order(a.to) - order(b.to));
-    const tKey = t => t.from + ">" + t.to;
+    const tKey = t => t.from + ">" + t.to + ">" + (t.paymentId || "open");
     const isLocked = t => !!t.paid && closeTs > 0 && t.ts > 0 && t.ts < closeTs;
     const mineList = myPlayerId ? txns.filter(t => t.from === myPlayerId || t.to === myPlayerId) : [];
     // status only - the Bit / PayBox buttons are in the bottom bar, not repeated here
@@ -10557,7 +10557,7 @@ function renderGameResultsScreen(gameId){
         who = focus.paid ? `₪${focus.amount} ${esc(relName("ל", focus.toName))}${focus.confirmed ? " – התקבל ✓" : isLocked(focus) ? " – הועבר ✓" : " – שולם ✓"}`
                          : `${g2("שלם", "שלמי")} <b>₪${focus.amount}</b> ${esc(relName("ל", focus.toName))}`;
         if (!isLocked(focus) && !focus.confirmed) {
-          btns = resultBitButtonHtml(g, focus.to, focus.amount, focus.from);
+          btns = resultBitButtonHtml(g, focus.to, focus.amount, focus.from, focus.paid);
           hint = focus.paid ? "אם הפתיחה נכשלה אפשר ללחוץ שוב" : "לחיצה פותחת את האפליקציה ומסמנת ששילמת";
         }
       } else if (!focus.paid) {
@@ -13919,8 +13919,10 @@ function attachHandlers(){
     try { localStorage.setItem(`pokerPayApp:${gameId}:${from}:${to}`, el.dataset.resultPayApp); } catch(e) {}
     const g = getGame(gameId), amount = parseFloat(el.dataset.copyAmount);
     if (!g || !(amount > 0)) return;
-    const recorded = (g.playerPayments || []).some(pp => pp.fromPlayerId === from && pp.toPlayerId === to)
-      || resultPayPending().some(a => a.kind === "pay" && a.gameId === gameId && a.from === from && a.to === to);
+    // a second transfer to the same player (paid at the table, and more owed at the end) is its
+    // own transfer: only this one's own state counts, not an earlier payment to the same person
+    const recorded = !!el.dataset.resultPaid
+      || resultPayPending().some(a => a.kind === "pay" && a.gameId === gameId && a.from === from && a.to === to && a.amount === amount);
     if (recorded) return;
     resultsBarKey = null;
     queueResultPay({kind: "pay", gameId, id: uid(), from, to, amount, app: el.dataset.resultPayApp});
