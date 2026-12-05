@@ -5374,10 +5374,15 @@ function payNowHtml(g, c, pid, rest, forOther){
     const paidRows = (g.playerPayments || []).filter(pp => pp.fromPlayerId === pid && pp.toPlayerId === r.id);
     const paidSum = Math.round(paidRows.reduce((t, pp) => t + (pp.amount || 0), 0) * 100) / 100;
     const paidHtml = paidSum > 0 ? `<span class="pn-paid">שולם ₪${paidSum} ✓</span><button type="button" class="res-undo" data-pn-undo="${paidRows[paidRows.length - 1].id}" data-amount="${paidSum}">בטל רישום</button>` : "";
+    // already paid (own screen): the app can be opened again without recording it a second time
+    const lastAmt = paidRows.length ? paidRows[paidRows.length - 1].amount : 0;
+    const reopenHtml = (!forOther && paidSum > 0 && lastAmt > 0) ? (noBit
+      ? `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-copy-amount="${lastAmt}" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:14px;text-decoration:none;"><img src="/static/paybox-icon.png" style="height:14px;width:auto;display:block;"> שוב</a>`
+      : `<a href="${esc(playerBitLink(g, r.id) || "bit://")}" class="btn btn-sm" data-copy-amount="${lastAmt}" style="background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:14px;text-decoration:none;"><img src="/static/bit-icon.png" style="height:14px;width:auto;display:block;"> שוב</a>`) : "";
     return `<div class="pn-row${disabled && !isPend && !paidSum ? " off" : ""}">
       <input type="checkbox" id="pn-${r.id}" data-pn-sel="${r.id}" data-pn-pid="${pid}" ${on || (r.left && r.toGet < 0.5 && paidSum > 0) ? "checked" : ""} ${disabled ? "disabled" : ""} aria-label="${esc(r.name)}">
       <label for="pn-${r.id}" class="pn-who"><bdi class="pn-nm">${esc(r.name)}</bdi>${meta}${ic}</label>
-      ${paidHtml}${on ? `<span class="pn-val">₪${amt}</span>` : ""}${act}
+      ${paidHtml}${reopenHtml}${on ? `<span class="pn-val">₪${amt}</span>` : ""}${act}
     </div>`;
   }).join("");
   const total = Math.round(rest * 100) / 100;
