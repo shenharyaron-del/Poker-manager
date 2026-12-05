@@ -1294,6 +1294,7 @@ html:not(.theme-light) .res-card{background:var(--card);}
    left still gets), the amount (not editable) and Bit / PayBox, then "אשר" once it was sent. */
 .tf-frame{text-align:right;font-size:16px;margin-top:6px;padding:12px 12px 14px;}
 .player-screen-scroll .tf-frame{margin-top:0;margin-bottom:16px;}
+.menu-dev{margin-top:10px;text-align:center;font-size:12px;color:var(--muted);opacity:.8;user-select:text;}
 .tf-row{display:flex;align-items:center;gap:10px;min-height:36px;}
 .tf-t{font-size:13px;color:var(--muted);min-width:42px;}
 .tf-n{flex:1;}
@@ -7496,6 +7497,17 @@ function isRunningInstalled(){
   return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
 }
 // null when there's nothing to offer (already installed, or a browser with no install path).
+// The browser / system / app version, for the bottom of the ☰ menu - makes it easy to see (and
+// tell) what a phone is running when something behaves differently on one device.
+function deviceInfoLabel(){
+  const ua = navigator.userAgent || "";
+  const browser = /Edg(A|iOS)?\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /SamsungBrowser/i.test(ua) ? "Samsung Internet"
+    : /Firefox\/|FxiOS/.test(ua) ? "Firefox" : /Chrome\/|CriOS/.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "דפדפן לא מוכר";
+  const os = /Android/i.test(ua) ? "Android" : (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? "iOS"
+    : /Windows/i.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/i.test(ua) ? "Linux" : "";
+  let installed = false; try { installed = !!isRunningInstalled(); } catch(e) {}
+  return [installed ? "אפליקציה מותקנת" : browser, os, appVersion || ""].filter(Boolean).join(" · ");
+}
 function installMode(){
   if (isRunningInstalled()) return null;
   const ua = navigator.userAgent || "";
@@ -12465,6 +12477,7 @@ function renderModal(m){
       <div class="game-menu menu-tiles">
         ${groups.map(([t, items]) => `<div class="menu-sec">${t}</div><div class="menu-grid">${items.map((it, i) =>
           `<button class="btn btn-ghost${items.length % 2 && i === items.length - 1 ? " wide" : ""}" ${it.attrs}><span class="menu-ic">${it.ic}</span><span>${it.label}</span></button>`).join("")}</div>`).join("")}
+        <div class="menu-dev" dir="ltr">${esc(deviceInfoLabel())}</div>
       </div>`;
   } else if (m.type === "renamePlayer") {
     const c = getCommunity(m.communityId) || {roster: []};
