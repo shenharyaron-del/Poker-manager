@@ -5352,7 +5352,7 @@ function payNowHtml(g, c, pid, rest, forOther){
   const key = g.id + ":" + pid;
   const open = payNowOpen.has(key);
   const paidOut = Math.round((g.playerPayments || []).filter(pp => pp.fromPlayerId === pid).reduce((t, pp) => t + (pp.amount || 0), 0) * 100) / 100;
-  if (!open) return `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">${paidOut > 0.5 && !forOther ? `שילמת ₪${paidOut}, תודה ולילה טוב` : paidOut > 0.5 ? `נרשמו ₪${paidOut} עד עכשיו. לרשום עוד העברה? <b class="pn-link">לחצו כאן</b>` : `בסוף הערב האפליקציה תחשב מי מעביר למי. ${forOther ? "רוצים לרשום העברה שכבר בוצעה?" : "אפשר גם לשלם כבר עכשיו."} <b class="pn-link">לחצו כאן</b>`}</a></div>`;
+  if (!open) return `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">${paidOut > 0.5 && !forOther ? `שילמת ₪${paidOut}, תודה ולילה טוב` : paidOut > 0.5 ? `נרשמו ₪${paidOut} עד עכשיו. לרשום עוד העברה? <b class="pn-link">לחצו כאן</b>` : `בסוף הערב האפליקציה תחשב מי מעביר למי. <b>${forOther ? "רוצים לרשום העברה שכבר בוצעה?" : "אפשר גם לשלם כבר עכשיו."}</b> <b class="pn-link">לחצו כאן</b>`}</a></div>`;
   const sel = payNowSel[key] || (payNowSel[key] = {});
   const pending = payNowPending[key] || (payNowPending[key] = {});
   const recips = payNowRecipients(g, pid);
