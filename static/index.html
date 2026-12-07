@@ -4663,9 +4663,9 @@ let openHistorySeatPlayerId = null;
 // attachHandlers). Reset to "player" on nav so a fresh visit always starts there.
 let tableSubView = "player";
 // How the players are shown on the "משחק" tab (☰ menu, kept on this device): "carousel" -
-// the players carousel (mode א); "solo" - the chosen player as the main one with
-// "בחר שחקן אחר" under it (mode ב).
-let playerListMode = (() => { try { return localStorage.getItem("poker-player-mode") === "solo" ? "solo" : "carousel"; } catch(e) { return "carousel"; } })();
+// the players carousel (mode א); "solo" (the default) - the chosen player as the main one
+// with "בחר שחקן אחר" under it (mode ב).
+let playerListMode = (() => { try { return localStorage.getItem("poker-player-mode") === "carousel" ? "carousel" : "solo"; } catch(e) { return "solo"; } })();
 // Inline "custom amount" toggle for the player screen's one-tap buy-in row.
 let playerScreenCustomOpen = false;
 // Which of the player screen's two tabs (own purchase history vs the table's whole
