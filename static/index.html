@@ -671,12 +671,8 @@ input:focus,.select-input:focus{border-color:var(--gold);}
 .tab-slide-from-left{animation:tabFromLeft .2s ease-out;}
 @keyframes tabFromRight{from{transform:translateX(35%);opacity:.3}}
 @keyframes tabFromLeft{from{transform:translateX(-35%);opacity:.3}}
-.night-result{text-align:center;}
-.night-result .nr-amount{font-weight:800;font-size:38px;line-height:1.2;margin:2px 0 6px;}
-.night-result .nr-note{font-size:17px;color:var(--muted);margin-bottom:8px;}
-.night-result .nr-still{font-size:19px;font-weight:700;color:var(--text);margin:10px 0 4px;}
-.night-result .nr-facts{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding:10px 12px 12px;font-size:16px;font-weight:600;color:var(--text);text-align:center;}
-.night-result .nr-facts legend{text-align:right;}   /* the facts are centred, the frame title stays on the right like every frame */
+.nr-facts{display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px;font-size:16px;font-weight:600;color:var(--text);text-align:center;}
+.nr-facts legend{text-align:right;}   /* the facts are centred, the frame title stays on the right like every frame */
 .menu-overlay{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.25);animation:menuShade .2s ease-out;}
 .menu-drop{position:fixed;width:min(260px,calc(100vw - 24px));background:var(--card);border:1px solid rgba(212,175,55,.6);border-radius:14px;padding:8px;box-shadow:0 12px 30px rgba(0,0,0,.5);transform-origin:top;animation:menuUnroll .28s cubic-bezier(.2,.8,.3,1);}
 @keyframes menuUnroll{from{clip-path:inset(0 0 100% 0 round 14px);transform:translateY(-6px);opacity:.4}to{clip-path:inset(0 0 0 0 round 14px);transform:none;opacity:1}}
@@ -4702,8 +4698,7 @@ function directPaidNet(g, playerId){
 function maybeOpenDirectPayAfterCashout(gameId, playerId, chips, afterResult){
   const g = getGame(gameId);
   if (!g) return;
-  // My own night just ended: the result popup comes first (see "nightResult"); closing it
-  // calls back here for the rest.
+  // My own night just ended: the game page opens right away (no result popup).
   // No popup any more: the game page opens right away, with "הידעת?" above "סיכום הערב".
   if (!afterResult && myIdentity.myPlayers && myIdentity.myPlayers[g.communityId] === playerId) {
     autoOpenedDirectPay.add(`${gameId}:${playerId}`);
@@ -10100,8 +10095,7 @@ function renderPlayerScreen(gameId){
     const stillPlayingHtml = stillPlaying > 0 ? `
       <div class="pot-left still-playing-note"><div class="l">נשאר בקופה</div><div class="n">₪${potLeft}</div>
         <div class="s">${stillPlaying === 1 ? "שחקן אחד עדיין משחק" : `${stillPlaying} שחקנים עדיין משחקים`}</div></div>` : "";
-    // The nice facts about my recent nights were in the end-of-night popup ("nightResult") -
-    // not repeated here.
+    // The nice facts about my recent nights are the "הידעת?" frame above the night recap.
     cashedOutInfoHtml = breakdownHtml + paymentNotesHtml + statusHtml + stillPlayingHtml
       + ((canFixPot && potOff) ? `<div class="pot-fix-cta"><button class="btn btn-blue co-act cta-glow" data-open-pot-fix>${icon('coins')} סידור קופה${potOffAmount ? ` · ${potOffAmount > 0 ? "חסרים" : "עודף"} ₪${Math.abs(potOffAmount)}` : ""}</button><span class="pot-fix-hand">👈</span></div>` : "")
       + ((!canFixPot && potOff) ? `<div class="pot-off-note">⚠️ הקופה לא מאוזנת${potOffAmount ? ` · ${potOffAmount > 0 ? "חסרים" : "עודף"} ₪${Math.abs(potOffAmount)}` : ""}<small>${gameTreasurer(g) ? `ממתינים ש${playerIsFemale(g, c, gameTreasurer(g)) ? "הגיזברית" : "הגיזבר"} <bdi>${esc(tableShortName(g, gameTreasurer(g)))}</bdi> ${playerIsFemale(g, c, gameTreasurer(g)) ? "תסדר" : "יסדר"} את הקופה` : "ממתינים לסידור קופה"} - הסכומים עוד עשויים להשתנות</small></div>` : "");   // my stats: the 📊 button by the tabs
@@ -12461,28 +12455,6 @@ function renderModal(m){
   } else if (m.type === "potFix") {
     title = "סידור קופה";
     body = renderPotFix(m.gameId);
-  } else if (m.type === "nightResult") {
-    // Right after I end my night: the result, who's still playing and the nice facts about
-    // my recent nights - one "סגור" button, no payment here (that's on the screen behind).
-    const g = getGame(m.gameId) || {buyins: [], cashouts: {}, seats: []};
-    const c = getCommunity(g.communityId) || {};
-    const bought = (g.buyins || []).filter(b => b.playerId === m.playerId).reduce((s2, b) => s2 + b.amount, 0);
-    const out = ((g.cashouts || {})[m.playerId] || {}).amount;
-    const profit = Math.round(((out != null ? out : m.chips) - bought) * 100) / 100;
-    const stillPlaying = (g.seats || []).filter(sid => sid && !(sid in (g.cashouts || {}))).length;
-    const potLeft = Math.round(((g.buyins || []).reduce((s2, b) => s2 + b.amount, 0) - Object.values(g.cashouts || {}).reduce((s2, co) => s2 + (co.amount || 0), 0)) * 100) / 100;
-    const groupPot = c.settlementDefault === "paybox" || c.settlementDefault === "bit";
-    const note = profit > 0.5 ? (groupPot ? "הרווח יחולק אחרי שכולם ישלמו לקבוצה" : stillPlaying ? "הרווח יישלח אליך בסוף הערב" : "") : "";
-    const highlights = c.id ? computeExitHighlights(c, g, m.playerId) : [];
-    title = "סיימת את הערב";
-    body = `
-      <div class="night-result">
-        <div class="nr-amount ${profit >= 0 ? "profit-win" : ""}" style="color:${profit >= 0 ? "#6ee7b7" : "#fda4af"};">${profit >= 0 ? "רווח" : "הפסד"} ${Math.abs(profit)} שח</div>
-        ${note ? `<div class="nr-note">${note}</div>` : ""}
-        ${stillPlaying ? `<div class="nr-still">${stillPlaying === 1 ? "שחקן אחד עדיין לא יצא" : `${stillPlaying} שחקנים עדיין לא יצאו`} · בקופה ₪${potLeft}</div>` : ""}
-        ${highlights.length ? `<fieldset class="leave-frame stats-frame nr-facts"><legend>הידעת?</legend>${highlights.map(t => `<div>${esc(t)}</div>`).join("")}</fieldset>` : ""}
-        <button class="btn btn-primary btn-block" data-night-result-close style="margin-top:18px;font-size:19px;">סגור</button>
-      </div>`;
   } else if (m.type === "pickViewPlayer") {
     // "בחר שחקן אחר" (not the treasurer): who to look at - view only
     const g = getGame(m.gameId) || {players: [], seats: [], cashouts: {}, buyins: []};
@@ -13171,7 +13143,7 @@ function renderModal(m){
   if (m.type === "gameMenu") {
     return `<div class="menu-overlay" data-menu-outside><div class="menu-drop" style="top:${m.top || 56}px;right:${m.right == null ? 12 : m.right}px;" onclick="event.stopPropagation()">${body}</div></div>`;
   }
-  const dismissable = m.type !== "loginRequired" && !(m.type === "identityName" && m.forced) && m.type !== "entryBuyin" && m.type !== "joinWait" && m.type !== "joinApprove" && m.type !== "nightResult";
+  const dismissable = m.type !== "loginRequired" && !(m.type === "identityName" && m.forced) && m.type !== "entryBuyin" && m.type !== "joinWait" && m.type !== "joinApprove";
   const topAnchored = m.type === "seatChips" || m.type === "loginRequired" || m.type === "newCommunity";
   // The photo-count tab needs real room - a full-width photo plus the per-color table
   // below it never fit in the normal 480px/85vh modal without heavy scrolling, reported
@@ -13183,7 +13155,7 @@ function renderModal(m){
       return (sc.chipValues||[]).length > 0;
     })());
   return `
-    <div class="overlay${topAnchored ? ' overlay-top' : ''}${m.type === "entryBuyin" || m.type === "nightResult" || m.type === "bitSetup" ? ' overlay-center' : ''}${m.type === "entryBuyin" || m.type === "bitSetup" ? ' overlay-blur' : ''}${m.type === "bitSetup" ? ' overlay-bit' : ''}${isSetupFlow ? ' overlay-fullscreen' : ''}${m.type === "stats" || m.type === "terms" ? ' overlay-full' : ''}">
+    <div class="overlay${topAnchored ? ' overlay-top' : ''}${m.type === "entryBuyin" || m.type === "bitSetup" ? ' overlay-center' : ''}${m.type === "entryBuyin" || m.type === "bitSetup" ? ' overlay-blur' : ''}${m.type === "bitSetup" ? ' overlay-bit' : ''}${isSetupFlow ? ' overlay-fullscreen' : ''}${m.type === "stats" || m.type === "terms" ? ' overlay-full' : ''}">
       <div class="modal${["chipSetup","payboxSettings","buyinSetup","permSetup","seatChips"].includes(m.type) ? "" : " modal-big"}" onclick="event.stopPropagation()">
         <div class="modal-head"><h3 class="serif">${title}</h3>${dismissable ? `<button class="close-x" data-close-modal>${icon('x')}</button>` : ""}</div>
         ${body}${body.includes('class="mode-panel ' + SETUP_PANEL_MARK) ? '</div></div>' + SETUP_FOOTER_HTML : ''}
@@ -14128,11 +14100,6 @@ function attachHandlers(){
       state.games = state.games.filter(g => g.communityId !== c.id);
     }
     go("home");
-  });
-  app.querySelectorAll("[data-night-result-close]").forEach(el => el.onclick = () => {
-    const {gameId, playerId, chips} = modal;
-    closeModal();
-    maybeOpenDirectPayAfterCashout(gameId, playerId, chips, true);
   });
   app.querySelectorAll("[data-game-menu]").forEach(el => el.onclick = (e) => {
     e.stopPropagation();
