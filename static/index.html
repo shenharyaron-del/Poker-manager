@@ -1551,6 +1551,9 @@ html.theme-light .pp-pick-other{color:#9a5f12;}
 .pick-view-list{display:flex;flex-direction:column;gap:8px;padding:6px 0;}
 .pick-view-row{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border:1.5px solid var(--gold);border-radius:14px;background:transparent;font:inherit;font-size:19px;font-weight:700;color:var(--text);cursor:pointer;}
 .pick-view-row.out{opacity:.55;}
+.pick-view-wrap{display:flex;gap:8px;align-items:stretch;}.pick-view-wrap .pick-view-row{flex:1;}
+.pick-view-back{flex:none;padding:0 14px;border:1.5px solid var(--gold);border-radius:14px;background:transparent;font:inherit;font-size:16px;font-weight:800;color:var(--gold);cursor:pointer;}
+html.theme-light .pick-view-back{color:#9a5f12;}
 .game-status-col{display:flex;flex-direction:column;align-items:center;gap:4px;flex-shrink:0;}
 .game-treasurer{font-size:13px;color:var(--muted);white-space:nowrap;}
 /* the treasurer picture in the ☰ menu, in an emoji's place */
@@ -8596,14 +8599,17 @@ function gameTabsScreen(g, c, seated){
   }
   if (seated && leaveScreenPid()) return `<div class="swipe-page lux-page player-page leave-screen">${renderPlayerScreen(g.id)}</div>`;
   const canInvite = hasFreeSeat(g);
+  // "תוצאות": from the moment someone has left the table
+  const hasResults = Object.keys(g.cashouts || {}).length > 0;
   const tab = tableSubView === "invite" && canInvite ? "invite"
+    : tableSubView === "results" && hasResults ? "results"
     : tableSubView === "player" ? "game" : (tableTimelineOn() ? "timeline" : "table");
   // One tab pulses to draw the eye: "הזמנה" until two players sit at the table; after that,
   // "משחק" whenever another tab is open.
   const atTable = (g.seats || []).filter(Boolean).length;
   const invitePulse = canInvite && tab !== "invite" && atTable < 2;
   const gamePulse = !invitePulse && tab !== "game";
-  const tabs = [["game", "משחק"], ["table", "שולחן"], ...(canInvite ? [["invite", "הזמנה"]] : [])];
+  const tabs = [["game", "משחק"], ["table", "שולחן"], ...(hasResults ? [["results", "תוצאות"]] : []), ...(canInvite ? [["invite", "הזמנה"]] : [])];
   // "משחק" is where everything that matters happens (rebuys, ending the night) - wider than
   // the rest, with an icon. Shown even before I've sat down (it then points to the seats).
   const row = `
@@ -8612,7 +8618,7 @@ function gameTabsScreen(g, c, seated){
       <button type="button" class="game-stats-btn" data-open-my-stats title="הביצועים שלי" aria-label="הביצועים שלי">${icon('bar')}</button>
     </div>`;
   const content = tab === "game" ? (seated ? renderPlayerScreen(g.id) : renderUnseatedGameTab(g))
-    : tab === "invite" ? renderInviteTab(g, c) : renderTable(g.id);
+    : tab === "invite" ? renderInviteTab(g, c) : tab === "results" ? renderLiveResultsTab(g, c) : renderTable(g.id);
   // acting for someone else no longer turns the page red - the strip at its top and the
   // highlighted player say it (see the player screen)
   const pageCls = tab === "game" ? " player-page" : "";
@@ -8625,6 +8631,26 @@ function gameTabsScreen(g, c, seated){
       </div>
     </div>
   </div>`;
+}
+// The "תוצאות" tab of a live night: the players who have left so far, in the style of the
+// results screen (winner's crown, biggest win first).
+function renderLiveResultsTab(g, c){
+  const myPlayerId = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
+  const rows = (g.players || []).filter(p => p.id in (g.cashouts || {})).map(p => {
+    const bought = (g.buyins || []).filter(b => b.playerId === p.id).reduce((s2, b) => s2 + b.amount, 0);
+    return {id: p.id, name: p.name, profit: Math.round((((g.cashouts[p.id] || {}).amount || 0) - bought) * 100) / 100};
+  }).sort((a, b) => b.profit - a.profit);
+  const top = rows.length ? rows[0].profit : 0;
+  const stillIn = (g.seats || []).filter(sid => sid && !(sid in (g.cashouts || {}))).length;
+  const list = rows.map(r => {
+    const isMe = r.id === myPlayerId, win = r.profit > 0.005 && r.profit >= top - 0.005;
+    return `<div class="res-st-row${isMe ? " me" : ""}" style="cursor:default;">
+      <span style="width:18px;display:inline-flex;justify-content:center;flex-shrink:0;color:var(--gold);">${win ? icon('crown') : ""}</span>
+      <span class="nm">${esc(r.name)}${isMe ? ` <small>(${g2("אתה", "את")})</small>` : ""}</span>
+      <span class="amt" style="color:${profitColor(r.profit)};">₪${Math.abs(r.profit)}</span></div>`;
+  }).join("");
+  return `<div class="res-st live-res"><div class="res-st-title">תוצאות - מי שיצא עד עכשיו</div>${list}
+    ${stillIn ? `<div class="c" style="text-align:center;color:var(--muted);font-size:16px;margin-top:14px;">${stillIn === 1 ? "שחקן אחד עדיין משחק" : `${stillIn} שחקנים עדיין משחקים`}</div>` : ""}</div>`;
 }
 // Set by a finger swipe between the tabs (see attachTabSwipe): the next page slides in from
 // that side, once.
@@ -8770,7 +8796,7 @@ function render(){
     } else {
     seated = isSeatedInGame(g);
     if (seated) {
-      if (!["player", "table", "invite"].includes(tableSubView)) tableSubView = "player";
+      if (!["player", "table", "invite", "results"].includes(tableSubView)) tableSubView = "player";
       html = gameTabsScreen(g, c, true);
     } else {
       // Not seated: the same tabs - "משחק" points to the free seats
@@ -10353,7 +10379,9 @@ function renderPlayerScreen(gameId){
     : `<div class="act-strip"><span><i class="act-ic">!</i><em>${armed ? "היציאה תירשם <b>עליי</b>" : "ריביי / יציאה יירשמו <b>עליי</b>"}</em></span></div>`;
   // Not the treasurer (someone else is): no players frame - just the player I'm on, and a
   // "בחר שחקן אחר" button (a list; view only).
-  const soloPick = !canActForOthers(g) && !notStarted && othersTonight.length > 0;
+  // Same for everyone (treasurer or not) once my own night is over: just me, and the picker.
+  const iAmOut = !!myPlayerId && myPlayerId in (g.cashouts || {});
+  const soloPick = (!canActForOthers(g) || iAmOut) && !notStarted && othersTonight.length > 0;
   const carouselHtml = soloPick ? "" : (() => {
     const totals = {};
     (g.buyins || []).forEach(b => { totals[b.playerId] = (totals[b.playerId] || 0) + (b.amount || 0); });
@@ -11135,10 +11163,11 @@ function tableTimelineOn(){ return false; }   // the timeline view was removed
 // The game's tabs (משחק / שולחן / ציר זמן / הזמנה): which one is open, and the ones left by a
 // tap or swipe - the phone's Back goes back through them before leaving the game.
 var tabBack = {gid: null, stack: []};
-function curTabKey(){ return tableSubView === "player" ? "game" : tableSubView === "invite" ? "invite" : (tableTimelineOn() ? "timeline" : "table"); }
+function curTabKey(){ return tableSubView === "player" ? "game" : tableSubView === "invite" ? "invite" : tableSubView === "results" ? "results" : (tableTimelineOn() ? "timeline" : "table"); }
 function applyTabKey(k){
   if (k === "game") tableSubView = "player";
   else if (k === "invite") tableSubView = "invite";
+  else if (k === "results") tableSubView = "results";
   else { tableSubView = "table"; setTableView(k); }
 }
 function noteTabLeave(next){
@@ -12464,7 +12493,9 @@ function renderModal(m){
     body = `<div class="pick-view-list">${ids.map(id => {
       const out = id in (g.cashouts || {});
       const tot = (g.buyins || []).filter(b => b.playerId === id).reduce((s2, b) => s2 + b.amount, 0);
-      return `<button type="button" class="pick-view-row${out ? " out" : ""}" data-pick-view="${esc(id)}"><bdi>${esc(tableShortName(g, id))}</bdi><span>${out ? "יצא" : "₪" + Math.round(tot * 100) / 100}</span></button>`;
+      // whoever may bring a player back to the table can do it from here too
+      const canBack = out && (gameTreasurer(g) ? iAmTreasurer(g) : isTableAdmin(g, getCommunity(g.communityId) || {}));
+      return `<div class="pick-view-wrap"><button type="button" class="pick-view-row${out ? " out" : ""}" data-pick-view="${esc(id)}"><bdi>${esc(tableShortName(g, id))}</bdi><span>${out ? "יצא" : "₪" + Math.round(tot * 100) / 100}</span></button>${canBack ? `<button type="button" class="pick-view-back" data-admin-return-to-game="${esc(id)}">החזר</button>` : ""}</div>`;
     }).join("")}</div>`;
   } else if (m.type === "gameMenu") {
     const g = nav.screen === "table" && getGame(nav.gameId);
@@ -14875,6 +14906,10 @@ function attachHandlers(){
       const from = before.indexOf(pid), next = before.slice(from + 1).concat(before.slice(0, from)).find(s => rest.includes(s));
       if (next) { playerViewTarget = next === (myIdentity.myPlayers || {})[gNow.communityId] ? null : next; lsLastField = null; render(); return; }
     }
+    // I cashed someone else out and I'm still in the game: back to my own screen, with all
+    // the players in the carousel as before.
+    const myPidNow = (myIdentity.myPlayers || {})[gNow.communityId];
+    if (pid !== myPidNow && myPidNow && !(myPidNow in (gNow.cashouts || {}))) playerViewTarget = null;
     render();
     maybeOpenDirectPayAfterCashout(gameId, pid, rounded);
   });
@@ -14968,6 +15003,8 @@ function attachHandlers(){
     const name = (g.players.find(p=>p.id===playerId)||{}).name || "השחקן";
     if (!(await showConfirm(`${g2("האם אתה בטוח", "האם את בטוחה")} ש${name} ${playerIsFemale(g, getCommunity(g.communityId), playerId) ? "חוזרת" : "חוזר"} לשולחן?`))) return;
     await performReturnToGame(el, playerId);
+    // returned from the "בחר שחקן" list: close it
+    if (modal && modal.type === "pickViewPlayer") { modal = null; render(); }
   });
 
   // Player screen's "הסרת X מהשולחן" (viewing another player).
