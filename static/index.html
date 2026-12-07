@@ -12558,7 +12558,6 @@ function renderModal(m){
       ["אפליקציה", [
         tile('data-game-menu-go="home"', "🏠", "מסך הבית"),
         tile('data-game-menu-go="theme"', "🎨", "עיצוב"),
-        tile('data-toggle-player-mode', "👥", playerListMode === "solo" ? "שחקנים: שחקן יחיד ← קרוסלה" : "שחקנים: קרוסלה ← שחקן יחיד"),
         installMode() && tile('data-install-app', "📲", "התקנת האפליקציה"),
       ]],
     ].map(([t, items]) => [t, items.filter(Boolean)]).filter(([, items]) => items.length);
