@@ -1551,6 +1551,7 @@ html.theme-light .pp-pick-other{color:#9a5f12;}
 .pick-view-list{display:flex;flex-direction:column;gap:8px;padding:6px 0;}
 .pick-view-row{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border:1.5px solid var(--gold);border-radius:14px;background:transparent;font:inherit;font-size:19px;font-weight:700;color:var(--text);cursor:pointer;}
 .pick-view-row.out{opacity:.55;}
+.act-strip.back-only{justify-content:center;}
 .pick-view-wrap{display:flex;gap:8px;align-items:stretch;}.pick-view-wrap .pick-view-row{flex:1;}
 .pick-view-back{flex:none;padding:0 14px;border:1.5px solid var(--gold);border-radius:14px;background:transparent;font:inherit;font-size:16px;font-weight:800;color:var(--gold);cursor:pointer;}
 html.theme-light .pick-view-back{color:#9a5f12;}
@@ -4661,6 +4662,10 @@ let openHistorySeatPlayerId = null;
 // circles-around-the-felt view), swiped between (see the swipe handlers in
 // attachHandlers). Reset to "player" on nav so a fresh visit always starts there.
 let tableSubView = "player";
+// How the players are shown on the "משחק" tab (☰ menu, kept on this device): "carousel" -
+// the players carousel (mode א); "solo" - the chosen player as the main one with
+// "בחר שחקן אחר" under it (mode ב).
+let playerListMode = (() => { try { return localStorage.getItem("poker-player-mode") === "solo" ? "solo" : "carousel"; } catch(e) { return "carousel"; } })();
 // Inline "custom amount" toggle for the player screen's one-tap buy-in row.
 let playerScreenCustomOpen = false;
 // Which of the player screen's two tabs (own purchase history vs the table's whole
@@ -10299,6 +10304,11 @@ function renderPlayerScreen(gameId){
   // them sits in a box right of the name instead (the 10th seat's player, or - when the
   // 10th is me - the last of the other 9), so the tiles stay at 8, two rows, on every phone.
   const othersTonight = g.players.filter(pl => pl.id !== myPlayerId && ((g.seats||[]).includes(pl.id) || pl.id in (g.cashouts||{}))).map(pl => pl.id);
+  // No players frame - just the player I'm on, and a "בחר שחקן אחר" button (a list):
+  // mode ב of the menu, when someone else is the treasurer (view only), and for everyone
+  // once my own night is over.
+  const iAmOut = !!myPlayerId && myPlayerId in (g.cashouts || {});
+  const soloPick = (playerListMode === "solo" || !canActForOthers(g) || iAmOut) && !notStarted && othersTonight.length > 0;
   const sideId = null;   // everyone is in the carousel now (the 10th seat included)
   const playerTile = (id, cls) => {
     const out = id in (g.cashouts||{});
@@ -10341,7 +10351,7 @@ function renderPlayerScreen(gameId){
       const photo = rp && getPlayerPhoto(rp);
       return `<span class="pp-me-av" style="${photo ? `background-image:url('${photo}');` : `background:url('/static/logo-watermark.png') center/112% no-repeat,linear-gradient(135deg,#46566f,#14213a);`}"></span>`;
     };
-    if (viewingOther && me) {
+    if (viewingOther && me && !soloPick) {
       // framed with "הקש לחזור אליך" on its border, so it's clear how to get back
       // I've left the table myself: my card stays, faded like the tiles of the others who left
       // ("הסתר שיצאו" doesn't hide it), and can't be picked - the strip's "חזרה אליי" still
@@ -10365,6 +10375,7 @@ function renderPlayerScreen(gameId){
   const canStartGame = isAdminView || iAmTreasurer(g);
   const actStrip = notStarted
     ? (canStartGame ? "" : `<div class="act-strip"><span><i class="act-ic">!</i><em>מחכים לתחילת משחק</em></span></div>`)
+    : soloPick ? (viewingOther && p ? `<div class="act-strip other back-only"><button type="button" data-pp-back-me>חזרה ${g2("אליי", "אליי")}</button></div>` : "")
     : !(canActForOthers(g)) ? (viewingOther && p ? `<div class="act-strip other"><span><i class="act-ic">!</i><em>צפייה בנתוני <b><bdi>${esc(tableShortName(g, pid))}</bdi></b></em></span><button type="button" data-pp-back-me>חזרה ${g2("אליי", "אליי")}</button></div>` : "")
     : viewingOther && p
     ? (() => {
@@ -10377,11 +10388,6 @@ function renderPlayerScreen(gameId){
       })()
     : cashedOut ? ""   // I've left: nothing is recorded from here
     : `<div class="act-strip"><span><i class="act-ic">!</i><em>${armed ? "היציאה תירשם <b>עליי</b>" : "ריביי / יציאה יירשמו <b>עליי</b>"}</em></span></div>`;
-  // Not the treasurer (someone else is): no players frame - just the player I'm on, and a
-  // "בחר שחקן אחר" button (a list; view only).
-  // Same for everyone (treasurer or not) once my own night is over: just me, and the picker.
-  const iAmOut = !!myPlayerId && myPlayerId in (g.cashouts || {});
-  const soloPick = (!canActForOthers(g) || iAmOut) && !notStarted && othersTonight.length > 0;
   const carouselHtml = soloPick ? "" : (() => {
     const totals = {};
     (g.buyins || []).forEach(b => { totals[b.playerId] = (totals[b.playerId] || 0) + (b.amount || 0); });
@@ -12540,6 +12546,7 @@ function renderModal(m){
       ["אפליקציה", [
         tile('data-game-menu-go="home"', "🏠", "מסך הבית"),
         tile('data-game-menu-go="theme"', "🎨", "עיצוב"),
+        tile('data-toggle-player-mode', "👥", playerListMode === "solo" ? "שחקנים: שחקן יחיד ← קרוסלה" : "שחקנים: קרוסלה ← שחקן יחיד"),
         installMode() && tile('data-install-app', "📲", "התקנת האפליקציה"),
       ]],
     ].map(([t, items]) => [t, items.filter(Boolean)]).filter(([, items]) => items.length);
@@ -14469,6 +14476,11 @@ function attachHandlers(){
     return (playerViewTarget && playerViewTarget !== "__tools__" && g.players.some(pl => pl.id === playerViewTarget)) ? playerViewTarget : mine;
   };
   app.querySelectorAll("[data-pp-back-me]").forEach(el => el.onclick = () => { playerViewTarget = null; render(); });
+  app.querySelectorAll("[data-toggle-player-mode]").forEach(el => el.onclick = () => {
+    playerListMode = playerListMode === "solo" ? "carousel" : "solo";
+    try { localStorage.setItem("poker-player-mode", playerListMode); } catch(e) {}
+    playerViewTarget = null; modal = null; render();
+  });
   app.querySelectorAll("[data-pick-view-open]").forEach(el => el.onclick = () => openModal({type: "pickViewPlayer", gameId: nav.gameId}));
   app.querySelectorAll("[data-pick-view]").forEach(el => el.onclick = () => { playerViewTarget = el.dataset.pickView; modal = null; render(); });
   // גיזבר הערב: take it (nobody has it yet), or let it go (the treasurer, or a table admin).
