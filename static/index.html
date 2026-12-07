@@ -14918,10 +14918,6 @@ function attachHandlers(){
       const from = before.indexOf(pid), next = before.slice(from + 1).concat(before.slice(0, from)).find(s => rest.includes(s));
       if (next) { playerViewTarget = next === (myIdentity.myPlayers || {})[gNow.communityId] ? null : next; lsLastField = null; render(); return; }
     }
-    // I cashed someone else out and I'm still in the game: back to my own screen, with all
-    // the players in the carousel as before.
-    const myPidNow = (myIdentity.myPlayers || {})[gNow.communityId];
-    if (pid !== myPidNow && myPidNow && !(myPidNow in (gNow.cashouts || {}))) playerViewTarget = null;
     render();
     maybeOpenDirectPayAfterCashout(gameId, pid, rounded);
   });
