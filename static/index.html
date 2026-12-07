@@ -7958,6 +7958,9 @@ function renderPlayersCompare(c, meId, sel){
     return {id: row.id, name: row.name, total: run, played, cum};
   }).filter(x => x.played > 0).sort((a, b) => b.total - a.total);
   if (!rows.length) return "";
+  // first name only; two with the same first name get their full names
+  const firstOf = nm => String(nm || "").trim().split(/\s+/)[0];
+  rows.forEach(x => { x.label = rows.filter(y => firstOf(y.name) === firstOf(x.name)).length > 1 ? String(x.name || "").trim() : firstOf(x.name); });
   const chosen = new Set((sel && sel.length ? sel : [meId]).filter(id => rows.some(x => x.id === id)));
   const color = id => CMP_COLORS[rows.findIndex(x => x.id === id) % CMP_COLORS.length];
   const shown = rows.filter(x => chosen.has(x.id));
@@ -7974,10 +7977,10 @@ function renderPlayersCompare(c, meId, sel){
   const every = Math.max(1, Math.ceil(40 / step));
   nights.forEach((gm, i) => { if (i % every === 0 || i === n - 1) g += `<text class="tl-ax" x="${X(i)}" y="${H - padB + 14}" text-anchor="middle">${short(gm.date)}</text>`; });
   shown.forEach(x => {
-    g += `<polyline fill="none" stroke="${color(x.id)}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="${x.cum.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}"><title>${esc(x.name)}: ${money(x.total)}</title></polyline>`;
+    g += `<polyline fill="none" stroke="${color(x.id)}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="${x.cum.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}"><title>${esc(x.label)}: ${money(x.total)}</title></polyline>`;
     g += `<circle cx="${X(n - 1)}" cy="${Y(x.cum[n - 1])}" r="3.5" fill="${color(x.id)}"/>`;
   });
-  const chips = rows.map(x => `<button type="button" class="btn btn-sm ${chosen.has(x.id) ? "btn-primary" : "btn-ghost"}" data-cmp-toggle="${esc(x.id)}" style="${chosen.has(x.id) ? `border:2px solid ${color(x.id)};` : ""}margin:3px;">${esc(x.name)} <span style="opacity:.8">${money(x.total)}</span></button>`).join("");
+  const chips = rows.map(x => `<button type="button" class="btn btn-sm ${chosen.has(x.id) ? "btn-primary" : "btn-ghost"}" data-cmp-toggle="${esc(x.id)}" style="${chosen.has(x.id) ? `border:2px solid ${color(x.id)};` : ""}margin:3px;">${esc(x.label)}</button>`).join("");
   return `<fieldset class="leave-frame stats-frame"><legend>רווח מצטבר - כל השחקנים</legend>
     <div class="tl-scroll"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg></div>
     <div class="stats-frame-note" style="margin-top:8px;">לחצו על שחקן כדי להוסיף או להסיר אותו מהגרף</div>
