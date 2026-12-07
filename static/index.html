@@ -7939,6 +7939,51 @@ function renderProfitTimeline(series, type, skip){
   return `<div class="tl-scroll"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg></div>`;
 }
 
+// Cumulative profit per player over the club's nights (stats modal): a line per ticked
+// player, the picker lists everyone from the biggest winner down. Starts with only me.
+const CMP_COLORS = ["#d4a017","#2a9d8f","#e76f51","#6c8ef5","#b86bd6","#8ac926","#f15bb5","#00bbf9","#ff9f1c","#9aa5b1"];
+function renderPlayersCompare(c, meId, sel){
+  const roster = c.roster || [], rosterIds = new Set(roster.map(r => r.id));
+  const nights = gamesForCommunity(c.id).filter(g => g.gameType !== "tournament" && Object.keys(g.cashouts || {}).length)
+    .slice().sort((a, b) => (a.date || "") < (b.date || "") ? -1 : (a.date || "") > (b.date || "") ? 1 : 0);
+  if (!nights.length) return "";
+  const resultOf = (g, row) => {
+    const pid = g.cashouts[row.id] ? row.id : ((g.players || []).find(pl => !rosterIds.has(pl.id) && g.cashouts[pl.id] && sameName(pl.name, row.name)) || {}).id;
+    if (!pid) return null;
+    return g.cashouts[pid].amount - (g.buyins || []).filter(b => b.playerId === pid).reduce((t, b) => t + b.amount, 0);
+  };
+  const rows = roster.map(row => {
+    let run = 0, played = 0;
+    const cum = nights.map(g => { const v = resultOf(g, row); if (v != null) { run += v; played++; } return run; });
+    return {id: row.id, name: row.name, total: run, played, cum};
+  }).filter(x => x.played > 0).sort((a, b) => b.total - a.total);
+  if (!rows.length) return "";
+  const chosen = new Set((sel && sel.length ? sel : [meId]).filter(id => rows.some(x => x.id === id)));
+  const color = id => CMP_COLORS[rows.findIndex(x => x.id === id) % CMP_COLORS.length];
+  const shown = rows.filter(x => chosen.has(x.id));
+  const money = v => `${v > 0 ? "+" : v < 0 ? "-" : ""}₪${Math.abs(Math.round(v))}`;
+  const n = nights.length, step = 34, padL = 46, padR = 12, padT = 12, padB = 26, H = 200;
+  const W = Math.max(300, padL + padR + (n - 1) * step + 24);
+  const all = shown.flatMap(x => x.cum).concat(0);
+  let hi = Math.max(...all), lo = Math.min(...all); if (hi === lo) hi = lo + 1;
+  const X = i => padL + 12 + i * step, Y = v => padT + (hi - v) / (hi - lo) * (H - padT - padB);
+  const short = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ""); return m ? `${+m[3]}/${+m[2]}` : ""; };
+  let g = "";
+  [hi, lo].forEach(v => { if (v !== 0) g += `<line class="tl-grid" x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tl-ax" x="${padL - 4}" y="${Y(v) + 3}" text-anchor="end">${money(v)}</text>`; });
+  g += `<line class="tl-zero" x1="${padL}" x2="${W - padR}" y1="${Y(0)}" y2="${Y(0)}"/><text class="tl-ax" x="${padL - 4}" y="${Y(0) + 3}" text-anchor="end">₪0</text>`;
+  const every = Math.max(1, Math.ceil(40 / step));
+  nights.forEach((gm, i) => { if (i % every === 0 || i === n - 1) g += `<text class="tl-ax" x="${X(i)}" y="${H - padB + 14}" text-anchor="middle">${short(gm.date)}</text>`; });
+  shown.forEach(x => {
+    g += `<polyline fill="none" stroke="${color(x.id)}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="${x.cum.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}"><title>${esc(x.name)}: ${money(x.total)}</title></polyline>`;
+    g += `<circle cx="${X(n - 1)}" cy="${Y(x.cum[n - 1])}" r="3.5" fill="${color(x.id)}"/>`;
+  });
+  const chips = rows.map(x => `<button type="button" class="btn btn-sm ${chosen.has(x.id) ? "btn-primary" : "btn-ghost"}" data-cmp-toggle="${esc(x.id)}" style="${chosen.has(x.id) ? `border:2px solid ${color(x.id)};` : ""}margin:3px;">${esc(x.name)} <span style="opacity:.8">${money(x.total)}</span></button>`).join("");
+  return `<fieldset class="leave-frame stats-frame"><legend>רווח מצטבר - כל השחקנים</legend>
+    <div class="tl-scroll"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg></div>
+    <div class="stats-frame-note" style="margin-top:8px;">לחצו על שחקן כדי להוסיף או להסיר אותו מהגרף</div>
+    <div style="display:flex;flex-wrap:wrap;justify-content:center;">${chips}</div></fieldset>`;
+}
+
 // A club player's result over every night they ended in this club - including nights
 // they played as a one-off guest under the same name (a guest gets a new id at every
 // table, so going by id alone missed those), same as the winners report.
@@ -8555,7 +8600,7 @@ function gameTabsScreen(g, c, seated){
   const atTable = (g.seats || []).filter(Boolean).length;
   const invitePulse = canInvite && tab !== "invite" && atTable < 2;
   const gamePulse = !invitePulse && tab !== "game";
-  const tabs = [["game", "משחק"], ["table", "שולחן"], ["timeline", "ציר זמן"], ...(canInvite ? [["invite", "הזמנה"]] : [])];
+  const tabs = [["game", "משחק"], ["table", "שולחן"], ...(canInvite ? [["invite", "הזמנה"]] : [])];
   // "משחק" is where everything that matters happens (rebuys, ending the night) - wider than
   // the rest, with an icon. Shown even before I've sat down (it then points to the seats).
   const row = `
@@ -11072,7 +11117,7 @@ function nameInitials(name){
   return /[\u0590-\u05FF]/.test(letters.join("")) ? letters[0] + "״" + letters[1] : letters.join("").toUpperCase();
 }
 let timelineHighlight = {}; // gameId -> the player tapped in the chips row (shown in blue)
-function tableTimelineOn(){ try { return localStorage.getItem("poker-table-view") === "timeline"; } catch(e) { return false; } }
+function tableTimelineOn(){ return false; }   // the timeline view was removed
 // The game's tabs (משחק / שולחן / ציר זמן / הזמנה): which one is open, and the ones left by a
 // tap or swipe - the phone's Back goes back through them before leaving the game.
 var tabBack = {gid: null, stack: []};
@@ -11261,14 +11306,14 @@ function nightSummaryHtml(g, playerId, buyins, deleted, withTotals){
     return hs && ms ? `${hs} ו-${ms}` : (hs || ms || "פחות מדקה");
   })();
   const rowHtml = r => `
-    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--card-b);${r.deleted ? 'opacity:.55;' : ''}${r.end ? 'font-weight:700;' : ''}">
-      <span style="font-weight:700;min-width:56px;flex-shrink:0;" dir="ltr">${fmtTime(r.ts)}</span>
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--card-b);${r.deleted ? 'opacity:.55;' : ''}">
+      <span style="min-width:56px;flex-shrink:0;" dir="ltr">${fmtTime(r.ts)}</span>
       <span class="flex1" style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;${r.deleted ? 'text-decoration:line-through;' : ''}">${r.label}${r.actor && (!p || r.actor !== p.name) ? ` <span style="font-size:15px;color:var(--muted);font-weight:400;">· ע"י ${esc(r.actor)}</span>` : ''}</span>
-      <span style="font-weight:800;white-space:nowrap;${r.deleted ? 'text-decoration:line-through;' : ''}">${shekel(r.amount)}</span>
+      <span style="white-space:nowrap;${r.deleted ? 'text-decoration:line-through;' : ''}">${shekel(r.amount)}</span>
     </div>`;
   const sumRow = (label, val, color) => `
-    <div style="display:flex;justify-content:space-between;padding:6px 0;font-weight:700;">
-      <span>${label}</span><span style="font-weight:800;${color ? `color:${color};` : ''}">${val}</span>
+    <div style="display:flex;justify-content:space-between;padding:6px 0;">
+      <span>${label}</span><span style="${color ? `color:${color};` : ''}">${val}</span>
     </div>`;
   return `
     ${rows.length ? rows.map(rowHtml).join("") : `<p style="color:var(--muted);text-align:center;">אין קניות רשומות</p>`}
@@ -12289,6 +12334,8 @@ function renderModal(m){
           <fieldset class="leave-frame stats-frame"><legend>רווח/הפסד לפי תאריך</legend>
           ${renderProfitTimeline(timeline.sort((a,b)=> a.date < b.date ? -1 : a.date > b.date ? 1 : 0), "bar", false)}
           </fieldset>
+          ${(() => { const cc = myCommunities.find(c => c.id === selected) || myCommunities[0], me = cc && statsPlayerOf(cc);
+            return cc && me ? renderPlayersCompare(cc, me.id, m.cmpSel) : ""; })()}
           ${(() => { const sc = selected !== "all" && myCommunities.find(c => c.id === selected), pl = sc && statsPlayerOf(sc);
             return pl && (!viewingOtherStats || isSuperAdmin()) ? `<button type="button" class="btn btn-ghost btn-block" data-share-club-stats="${esc(sc.id)}" data-share-club-player="${esc(pl.id)}" style="margin-top:12px">📤 שליחת סטטיסטיקה בוואטסאפ</button>` : ""; })()}
         `;
@@ -15621,6 +15668,12 @@ function attachHandlers(){
   if (modal && modal.type === "stats") {
     app.querySelectorAll("[data-stats-select-community]").forEach(el => el.onclick = () => {
       updateModal({selectedCommunityId: el.dataset.statsSelectCommunity});
+    });
+    app.querySelectorAll("[data-cmp-toggle]").forEach(el => el.onclick = () => {
+      const id = el.dataset.cmpToggle, cur = new Set(modal.cmpSel || []);
+      if (!modal.cmpSel) { const cc = state.communities.find(c => c.id === (modal.selectedCommunityId || "")) || state.communities.find(c => (c.roster || []).some(p => p.clientId === modal.clientId || (myIdentity.myPlayers && myIdentity.myPlayers[c.id] === p.id))); const mp = cc && (cc.roster || []).find(p => p.clientId === modal.clientId || (myIdentity.myPlayers && myIdentity.myPlayers[cc.id] === p.id)); if (modal.playerId) cur.add(modal.playerId); else if (mp) cur.add(mp.id); }
+      if (cur.has(id)) cur.delete(id); else cur.add(id);
+      updateModal({cmpSel: [...cur]});
     });
     // Newest nights first in view - a long history scrolls back to the left.
     app.querySelectorAll(".tl-scroll").forEach(el => { el.scrollLeft = el.scrollWidth; });
