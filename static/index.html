@@ -1552,6 +1552,8 @@ html.theme-light .pp-pick-other{color:#9a5f12;}
 .pick-view-row{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border:1.5px solid var(--gold);border-radius:14px;background:transparent;font:inherit;font-size:19px;font-weight:700;color:var(--text);cursor:pointer;}
 .pick-view-row.out{opacity:.55;}
 .pp-mode-wrap{position:relative;}
+.pp-mode-wrap.has-car{padding-top:32px;}   /* the button sits above the frame, not on it */
+.pp-mode-wrap.has-car .pp-mode-btn{top:0;left:0;width:28px;height:28px;}
 .pp-mode-btn{position:absolute;top:2px;left:2px;z-index:3;width:32px;height:32px;padding:0;border-radius:50%;border:1.5px solid var(--gold);background:transparent;color:var(--gold);display:flex;align-items:center;justify-content:center;cursor:pointer;}
 .pp-mode-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 html.theme-light .pp-mode-btn{color:#9a5f12;border-color:#a9753a;}
@@ -10475,7 +10477,7 @@ function renderPlayerScreen(gameId){
         })()}
         ${(notStarted && !cashedOut && canStartGame) ? `<button type="button" class="btn btn-primary btn-block gs-start${(g.seats || []).filter(Boolean).length >= 4 ? " cta-glow" : ""}" data-start-game="${g.id}">${icon('check')} תחילת משחק</button>` : ""}
         ${actStrip}
-        <div class="pp-mode-wrap">
+        <div class="pp-mode-wrap${carouselHtml ? " has-car" : ""}">
         ${(canActForOthers(g) && !iAmOut && !notStarted && othersTonight.length > 0) ? `<button type="button" class="pp-mode-btn" data-toggle-player-mode title="${playerListMode === "solo" ? "הצג את כל השחקנים" : "הצג שחקן יחיד"}" aria-label="${playerListMode === "solo" ? "הצג את כל השחקנים" : "הצג שחקן יחיד"}">${playerListMode === "solo"
           ? `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M6.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><circle cx="4.5" cy="10" r="2.2"/><circle cx="19.5" cy="10" r="2.2"/><path d="M1 19c0-2.3 1.4-3.8 3.5-3.8M23 19c0-2.3-1.4-3.8-3.5-3.8"/></svg>`
           : `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>`}</button>` : ""}
