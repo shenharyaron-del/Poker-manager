@@ -1552,12 +1552,13 @@ html.theme-light .pp-pick-other{color:#9a5f12;}
 .pick-view-row{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border:1.5px solid var(--gold);border-radius:14px;background:transparent;font:inherit;font-size:19px;font-weight:700;color:var(--text);cursor:pointer;}
 .pick-view-row.out{opacity:.55;}
 .pp-mode-wrap{position:relative;}
-.pp-mode-wrap.has-car{padding-top:32px;}   /* the button sits above the frame, not on it */
-.pp-mode-wrap.has-car .pp-mode-btn{top:0;left:0;width:28px;height:28px;}
+/* carousel mode: the button sits inside the frame, top left - the frame itself is untouched */
+.pp-mode-wrap.has-car .pp-mode-btn{top:12px;left:8px;width:26px;height:26px;}
+.pp-mode-wrap.has-car .pp-mode-btn svg{width:17px;height:17px;}
 .pp-mode-btn{position:absolute;top:2px;left:2px;z-index:3;width:32px;height:32px;padding:0;border-radius:50%;border:1.5px solid var(--gold);background:transparent;color:var(--gold);display:flex;align-items:center;justify-content:center;cursor:pointer;}
 .pp-mode-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 html.theme-light .pp-mode-btn{color:#9a5f12;border-color:#a9753a;}
-.act-strip.back-only{justify-content:center;}
+.act-strip.back-only,.act-strip.other.back-only{justify-content:center;background:none;border:none;box-shadow:none;padding:0;}   /* just the "חזרה אליי" button, no frame around it */
 .pick-view-wrap{display:flex;gap:8px;align-items:stretch;}.pick-view-wrap .pick-view-row{flex:1;}
 .pick-view-back{flex:none;padding:0 14px;border:1.5px solid var(--gold);border-radius:14px;background:transparent;font:inherit;font-size:16px;font-weight:800;color:var(--gold);cursor:pointer;}
 html.theme-light .pick-view-back{color:#9a5f12;}
