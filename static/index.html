@@ -17468,6 +17468,17 @@ window.addEventListener("popstate", async () => {
   if (!hasVerifiedSession) {
     if (myIdentity.email || myIdentity.role) { myIdentity.email = null; myIdentity.role = null; saveIdentity(); }
     if (!myIdentity.name) modal = {type:"loginRequired"};
+    else {
+      // Someone who entered with a name only, before that created a server account: give
+      // this device its account now (in the background), so they show in the admin list.
+      fetch("/api/auth/name-signup", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({name: myIdentity.name, clientId: getClientId(), localId: myIdentity.id})
+      }).then(r => r.ok ? r.json() : null).then(account => {
+        if (!account) return;
+        applyPasskeyFields(account); applyAccountToIdentity(account); rememberHadAccount(); saveIdentity(); render();
+      }).catch(() => {});
+    }
   }
   else if (!myIdentity.name) modal = {type:"identityName", forced:true};
   // Still waiting on (or just turned down for) a join under an existing name.
