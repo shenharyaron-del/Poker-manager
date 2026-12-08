@@ -15546,6 +15546,15 @@ function attachHandlers(){
       nameLoginBtn.disabled = true;
       showButtonLoading(nameLoginBtn);
       myIdentity.name = name;
+      // An account of its own on the server (no email) so the admin list shows this
+      // person; if that fails the old local-only entry still works.
+      try {
+        const res = await fetch("/api/auth/name-signup", {
+          method: "POST", headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({name, clientId: getClientId(), localId: myIdentity.id})
+        });
+        if (res.ok) { const account = await res.json(); applyPasskeyFields(account); applyAccountToIdentity(account); rememberHadAccount(); }
+      } catch(e) { /* local-only entry */ }
       await saveIdentity();
       modal = null;
       await retryInviteJoinIfNeeded();

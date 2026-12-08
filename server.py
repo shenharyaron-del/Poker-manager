@@ -4382,6 +4382,39 @@ def quick_login():
     return _with_device_cookie(jsonify({"email": email, **_account_out(account), **_passkey_fields(email)}), client_id)
 
 
+@app.route("/api/auth/name-signup", methods=["POST"])
+def name_signup():
+    # Entering with just a first and last name: this device gets an account of its own
+    # (keyed "nm:<random>", no email, no fingerprint - like a passkey-only account, so the
+    # admin list shows it and an email can be added later), instead of staying a purely
+    # local identity. A device that already has an account just gets that one back.
+    body = request.get_json(silent=True) or {}
+    client_id = str(body.get("clientId", "")).strip()
+    name = " ".join(str(body.get("name", "")).split())[:60]
+    local_id = _local_id(body)
+    if not client_id or not name:
+        return jsonify({"error": "missing clientId/name"}), 400
+    existing = _trusted_email(client_id)
+    if existing:
+        account = _get_account(existing) or _default_account(existing)
+        return _with_device_cookie(jsonify({"email": existing, **_account_out(account), **_passkey_fields(existing)}), client_id)
+    key = "nm:" + secrets.token_hex(12)
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO trusted_devices (client_id, email) VALUES (%s, %s) "
+                "ON CONFLICT (client_id) DO UPDATE SET email = EXCLUDED.email",
+                (client_id, key),
+            )
+        conn.commit()
+    account = _default_account(key)
+    account["name"] = name
+    _claim_player_id(account, local_id)
+    _save_account(key, account)
+    _forget_caller(client_id)
+    return _with_device_cookie(jsonify({"email": key, **_account_out(account), **_passkey_fields(key)}), client_id)
+
+
 @app.route("/api/auth/settings")
 def get_auth_settings():
     return jsonify({
