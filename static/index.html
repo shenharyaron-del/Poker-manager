@@ -14396,7 +14396,10 @@ function attachHandlers(){
   if (showRoster) showRoster.onclick = () => openModal({type:"roster", communityId: nav.communityId, editingId:null});
 
   const downloadBackup = app.querySelector("[data-download-backup]");
-  if (downloadBackup) downloadBackup.onclick = () => {
+  if (downloadBackup) downloadBackup.onclick = async () => {
+    // The super admin's games load per club, only as each is opened - fetch every club's
+    // games first so the backup really holds all of them.
+    try { await Promise.all((state.communities || []).map(c => ensureClubGames(c.id))); } catch(e) {}
     const blob = new Blob([JSON.stringify(state, null, 2)], {type: "application/json"});
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
