@@ -1553,6 +1553,8 @@ html.theme-light .pp-pick-other{color:#9a5f12;}
 .pick-view-row.out{opacity:.55;}
 .pp-mode-wrap{position:relative;}
 /* carousel mode: the button sits inside the frame, top left - the frame itself is untouched */
+/* single-player mode: on the "בחר שחקן אחר" row, far left - clear of the player card */
+.pp-mode-wrap:not(.has-car) .pp-mode-btn{top:auto;bottom:4px;left:2px;width:30px;height:30px;}
 .pp-mode-wrap.has-car .pp-mode-btn{top:12px;left:8px;width:26px;height:26px;}
 .pp-mode-wrap.has-car .pp-mode-btn svg{width:17px;height:17px;}
 .pp-mode-btn{position:absolute;top:2px;left:2px;z-index:3;width:32px;height:32px;padding:0;border-radius:50%;border:1.5px solid var(--gold);background:transparent;color:var(--gold);display:flex;align-items:center;justify-content:center;cursor:pointer;}
@@ -5516,13 +5518,10 @@ function bitSetupStepsHtml(opts){
     </ol>
     ${o.collapseImage ? `<details class="bit-steps-more"><summary>איך זה נראה בביט?</summary>${img}</details>` : img}
     <ol class="bit-steps bit-step3" start="3">
-      <li>לחיצה של שנייה על ה-QR מעתיקה את הקישור</li>
+      <li>לחצו שנייה על ה-QR להעתקת הקישור, או בצעו צילום מסך</li>
     </ol>
-    <div class="bit-btn-c bit-btn-up"><button class="btn btn-primary btn-sm" data-bit-link-paste>📋 הדבקת הקישור</button></div>
-    <div class="bit-paste-note" data-bit-paste-note hidden>בזיכרון אין קישור ביט תקין - חזרו על שלבים 1 עד 3</div>
+    <div class="bit-btn-c bit-btn-up"><button class="btn btn-primary btn-sm" data-bit-link-paste>שמור קישור QR</button></div>
     ${bitPasteField ? `<div style="display:flex;gap:8px;margin:0 0 8px;"><input type="url" id="bit-link-input" dir="ltr" placeholder="לחיצה ארוכה כאן ← הדבק" style="flex:1;min-width:0;"><button class="btn btn-ghost btn-sm" data-bit-link-save>שמור</button></div>` : ""}
-    <div class="bit-row-or">או צלמו מסך של הקוד והעלו אותו</div>
-    <div class="bit-btn-c"><button class="btn btn-ghost btn-sm" data-bit-link-scan>📷 העלאת צילום QR</button></div>
     <input type="file" accept="image/*" id="bit-qr-file" style="display:none;">`;
 }
 // The scan / paste / edit / remove handlers - the profile and the window share them;
@@ -5541,12 +5540,43 @@ function attachBitLinkHandlers(onSaved){
   // let the page read the clipboard, a field opens to paste into by hand.
   const pasteBtn = app.querySelector("[data-bit-link-paste]");
   if (pasteBtn) pasteBtn.onclick = async () => {
-    let text = null;
-    try { if (navigator.clipboard && navigator.clipboard.readText) text = await navigator.clipboard.readText(); } catch(e) { text = null; }
-    if (text === null) { keepNameEdit(); bitPasteField = true; render(); const f = document.getElementById("bit-link-input"); if (f) f.focus(); return; }
-    const link = parseBitLink(text.trim());
+    // One button: a Bit link in the clipboard, or a screenshot of the QR in the clipboard.
+    let text = null, image = null, readable = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.read) {
+        const items = await navigator.clipboard.read();
+        readable = true;
+        for (const it of items) {
+          const imgType = it.types.find(t => t.startsWith("image/"));
+          if (imgType && !image) image = await it.getType(imgType);
+          if (it.types.includes("text/plain") && text === null) text = await (await it.getType("text/plain")).text();
+        }
+      } else if (navigator.clipboard && navigator.clipboard.readText) {
+        text = await navigator.clipboard.readText();
+        readable = true;
+      }
+    } catch(e) {}
+    if (!readable) { keepNameEdit(); bitPasteField = true; render(); const f = document.getElementById("bit-link-input"); if (f) f.focus(); return; }
+    let link = text ? parseBitLink(text.trim()) : null;
+    if (!link && image) {
+      showButtonLoading(pasteBtn);
+      try { link = parseBitLink(await decodeQrFromFile(image)); } catch(e) { link = null; }
+      if (!link) render();
+    }
     if (link) { bitPasteField = false; saveBitLink(link); return; }
-    const note = document.querySelector("[data-bit-paste-note]"); if (note) note.hidden = false;
+    if (!image) { bitFile.value = ""; bitFile.click(); return; }   // nothing usable in memory - pick the screenshot from the phone
+    showAlert("הקישור לא נשמר - נסו שוב. לחצו שנייה על ה-QR להעתקת הקישור, או בצעו צילום מסך.");
+  };
+  const bitFile = app.querySelector("#bit-qr-file");
+  if (bitFile) bitFile.onchange = async () => {
+    const f = bitFile.files && bitFile.files[0];
+    if (!f) return;
+    showButtonLoading(pasteBtn);
+    let link = null;
+    try { link = parseBitLink(await decodeQrFromFile(f)); } catch(e) { link = null; }
+    if (link) { bitPasteField = false; saveBitLink(link); return; }
+    render();
+    showAlert("הקישור לא נשמר - נסו שוב. לחצו שנייה על ה-QR להעתקת הקישור, או בצעו צילום מסך.");
   };
   refreshBitPasteBtn();
   const bitSaveBtn = app.querySelector("[data-bit-link-save]");
@@ -5557,21 +5587,6 @@ function attachBitLinkHandlers(onSaved){
     bitPasteField = false;
     saveBitLink(link);
   };
-  const bitScanBtn = app.querySelector("[data-bit-link-scan]"), bitFile = app.querySelector("#bit-qr-file");
-  if (bitScanBtn && bitFile) {
-    bitScanBtn.onclick = () => { bitFile.value = ""; bitFile.click(); };
-    bitFile.onchange = async () => {
-      const f = bitFile.files && bitFile.files[0];
-      if (!f) return;
-      showButtonLoading(bitScanBtn);
-      let text = null;
-      try { text = await decodeQrFromFile(f); } catch(e) { text = null; }
-      const link = parseBitLink(text);
-      if (link) { saveBitLink(link); return; }
-      render();
-      showAlert(text ? "הקוד בתמונה הוא לא קישור של ביט. ודאו שזה \"קוד ה-QR הקבוע שלי לקבלת כסף\" מביט." : "לא הצלחנו לקרוא קוד QR מהתמונה. נסו צילום מסך חד של הקוד.");
-    };
-  }
   const setNoBit = async (v) => {
     keepNameEdit();
     await syncLegacyOnlyFields();
