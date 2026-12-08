@@ -5521,7 +5521,8 @@ function bitSetupStepsHtml(opts){
       <li>לחצו שנייה על ה-QR להעתקת הקישור, או בצעו צילום מסך</li>
     </ol>
     <div class="bit-btn-c bit-btn-up"><button class="btn btn-primary btn-sm" data-bit-link-paste>שמור קישור QR</button></div>
-    ${bitPasteField ? `<div style="display:flex;gap:8px;margin:0 0 8px;"><input type="url" id="bit-link-input" dir="ltr" placeholder="לחיצה ארוכה כאן ← הדבק" style="flex:1;min-width:0;"><button class="btn btn-ghost btn-sm" data-bit-link-save>שמור</button></div>` : ""}`;
+    ${bitPasteField ? `<div style="display:flex;gap:8px;margin:0 0 8px;"><input type="url" id="bit-link-input" dir="ltr" placeholder="לחיצה ארוכה כאן ← הדבק" style="flex:1;min-width:0;"><button class="btn btn-ghost btn-sm" data-bit-link-save>שמור</button></div>` : ""}
+    <input type="file" accept="image/*" id="bit-qr-file" style="display:none;">`;
 }
 // The scan / paste / edit / remove handlers - the profile and the window share them;
 // onSaved runs after a link is saved (the window closes itself).
@@ -5563,6 +5564,18 @@ function attachBitLinkHandlers(onSaved){
       if (!link) render();
     }
     if (link) { bitPasteField = false; saveBitLink(link); return; }
+    if (!image) { bitFile.value = ""; bitFile.click(); return; }   // nothing usable in memory - pick the screenshot from the phone
+    showAlert("הקישור לא נשמר - נסו שוב. לחצו שנייה על ה-QR להעתקת הקישור, או בצעו צילום מסך.");
+  };
+  const bitFile = app.querySelector("#bit-qr-file");
+  if (bitFile) bitFile.onchange = async () => {
+    const f = bitFile.files && bitFile.files[0];
+    if (!f) return;
+    showButtonLoading(pasteBtn);
+    let link = null;
+    try { link = parseBitLink(await decodeQrFromFile(f)); } catch(e) { link = null; }
+    if (link) { bitPasteField = false; saveBitLink(link); return; }
+    render();
     showAlert("הקישור לא נשמר - נסו שוב. לחצו שנייה על ה-QR להעתקת הקישור, או בצעו צילום מסך.");
   };
   refreshBitPasteBtn();
