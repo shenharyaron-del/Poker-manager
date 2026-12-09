@@ -2090,6 +2090,10 @@ html.theme-light .tr-note b{color:#9a5f12;}
 .player-screen-scroll .night-recap{margin-top:0!important;}
 .rb-frame > legend{letter-spacing:.03em;}
 .rb-frame .rb-chips{margin:6px 0 4px;}
+.rb-chips-in{flex:1;min-width:0;display:flex;justify-content:center;gap:10px;}
+.rb-hist{flex:0 0 auto;text-align:right;font-size:15px;line-height:1.5;color:var(--muted);}
+.rb-hist div{white-space:nowrap;}
+.rb-chips + .rb-hist{margin-top:8px;}
 /* rebuy chips: red / green / black by amount order, white for "אחר"; the amount looks engraved */
 .rb-chip,.rb-chip.on{box-shadow:none!important;filter:drop-shadow(0 4px 5px rgba(0,0,0,.4));color:rgba(240,232,214,.92)!important;text-shadow:0 -1px 0 rgba(0,0,0,.75),0 1px 0 rgba(255,255,255,.28);}
 .rb-chip.on{filter:drop-shadow(0 0 10px rgba(255,200,80,.95)) drop-shadow(0 4px 5px rgba(0,0,0,.35));}
@@ -10196,11 +10200,19 @@ function renderPlayerScreen(gameId){
   const picked = (rebuyPick[pickKey] !== undefined && (allowOther || rebuyPick[pickKey] !== 'other')) ? rebuyPick[pickKey] : amounts[0];
   // No rebuys before "תחילת משחק" - only the entry amount counts until the game starts.
   const rebuyLocked = buyinPending || notStarted;
+  // The night's buy-ins as a list - the entry, then each rebuy, with its time and amount. With
+  // fewer than 4 chips it sits in the free "fourth button" slot beside them, else under them.
+  const histHtml = myBuyins.length ? `<div class="rb-hist">${myBuyins.map((b, i) => `<div><span dir="ltr" style="unicode-bidi:isolate;">${fmtTime(b.ts)}</span> ${i === 0 ? "כניסה" : "ריביי"} ₪${b.amount}</div>`).join("")}</div>` : "";
+  const histBeside = amounts.length + (allowOther ? 1 : 0) < 4;
   const rebuyHtml = `
-    <div class="rb-chips"${amounts.length + (allowOther ? 1 : 0) < 3 ? ' style="justify-content:center;gap:16px;"' : ""}>
+    <div class="rb-chips"${histBeside && histHtml ? ' style="align-items:center;"' : amounts.length + (allowOther ? 1 : 0) < 3 ? ' style="justify-content:center;gap:16px;"' : ""}>
+      ${histBeside && histHtml ? '<div class="rb-chips-in">' : ""}
       ${amounts.map((v, i) => `<button class="rb-chip rb-c${i}" data-rb-pick="${v}" ${rebuyLocked?'disabled':''}><span>₪${v}</span></button>`).join("")}
       ${allowOther ? `<button class="rb-chip${picked==='other'?' on':''}" data-rb-pick="other" ${rebuyLocked?'disabled':''}><span>אחר</span></button>` : ""}
+      ${histBeside && histHtml ? "</div>" : ""}
+      ${histBeside ? histHtml : ""}
     </div>
+    ${histBeside ? "" : histHtml}
     ${picked === 'other' ? `
     <div class="rb-other-row" style="display:flex;gap:8px;margin-top:12px;">
       <input type="number" inputmode="decimal" id="rb-other-amount" placeholder="סכום ₪" ${rebuyLocked?'disabled':''} style="flex:1;min-width:0;box-sizing:border-box;height:43px;padding:7px 8px;font-size:20px;text-align:center;border-radius:12px;border:1px solid var(--gold);background:var(--input);color:var(--text);">
