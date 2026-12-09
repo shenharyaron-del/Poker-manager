@@ -1362,7 +1362,7 @@ html.theme-light.theme-sand .pp-ci-amt,html.theme-light.theme-sand .pp-ci-out{co
 .pp-car-top{display:flex;justify-content:space-between;align-items:center;gap:2px;}
 /* the picked player's card sits between the two raised ones, on their line */
 .pp-car-top-mid{flex:1;min-width:0;display:flex;justify-content:center;}
-.pp-car-top-mid .pp-me-card{flex:1;min-width:0;width:auto;margin:0 4px;padding:6px 8px;}
+.pp-car-top-mid .pp-me-card{flex:1;min-width:0;width:auto;margin:0 4px;padding:6px 8px;justify-content:center;}
 .pp-ci-ph{visibility:hidden;pointer-events:none;}
 .pp-ci{flex:0 0 calc((100% - (var(--pp-per,4) - 1) * 2px) / var(--pp-per,4));scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 7px;border-radius:14px;border:1.5px solid transparent;background:transparent;color:var(--text);font-family:inherit;cursor:pointer;min-width:0;}
 .pp-ci.on{border-color:var(--gold);background:rgba(212,175,55,.14);box-shadow:0 0 12px rgba(212,175,55,.25);}
@@ -1566,9 +1566,12 @@ html.theme-light .pp-pick-other{color:#9a5f12;}
 .pp-mode-wrap{position:relative;}
 /* carousel mode: the button sits inside the frame, top left - the frame itself is untouched */
 /* single-player mode: on the "בחר שחקן אחר" row, far left - clear of the player card */
-.pp-mode-wrap:not(.has-car) .pp-mode-btn{top:12px;bottom:auto;left:2px;width:30px;height:30px;}
-.pp-mode-wrap.has-car .pp-mode-btn{top:12px;left:8px;width:26px;height:26px;}
-.pp-mode-wrap.has-car .pp-mode-btn svg{width:17px;height:17px;}
+/* the mode toggle sits on the frame's top line, at its left end (mirroring the title on the right) -
+   the same spot in every mode, so it never moves; the line is cut out behind it. With no frame
+   (one player) it keeps that spot, above the name card. */
+.pp-mode-wrap .pp-mode-btn{top:-3px;bottom:auto;left:8px;width:26px;height:26px;}
+.pp-mode-wrap .pp-mode-btn svg{width:17px;height:17px;}
+.pp-mode-wrap.has-btn.has-car .pp-car{clip-path:path(evenodd,"M-300 -300H3000V3000H-300Z M21 -16a16 16 0 1 0 0 32a16 16 0 1 0 0 -32Z");}
 .pp-mode-btn{position:absolute;top:2px;left:2px;z-index:3;width:32px;height:32px;padding:0;border-radius:50%;border:1.5px solid var(--gold);background:transparent;color:var(--gold);display:flex;align-items:center;justify-content:center;cursor:pointer;}
 .pp-mode-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 html.theme-light .pp-mode-btn{color:#9a5f12;border-color:#a9753a;}
@@ -10520,7 +10523,7 @@ function renderPlayerScreen(gameId){
         })()}
         ${(notStarted && !cashedOut && canStartGame) ? `<button type="button" class="btn btn-primary btn-block gs-start${(g.seats || []).filter(Boolean).length >= 4 ? " cta-glow" : ""}" data-start-game="${g.id}">${icon('check')} תחילת משחק</button>` : ""}
         ${actStrip}
-        <div class="pp-mode-wrap${carouselHtml ? " has-car" : ""}">
+        <div class="pp-mode-wrap${carouselHtml ? " has-car" : ""}${(canActForOthers(g) && !notStarted && othersTonight.length > 0) ? " has-btn" : ""}">
         ${(canActForOthers(g) && !notStarted && othersTonight.length > 0) ? (() => { const nx = nextPlayerMode(othersTonight.length); return `<button type="button" class="pp-mode-btn" data-toggle-player-mode title="${PLAYER_MODE_TITLES[nx]}" aria-label="${PLAYER_MODE_TITLES[nx]}">${PLAYER_MODE_ICONS[nx]}</button>`; })() : ""}
         ${carouselHtml}
         ${carouselHtml ? "" : nameHtml}
