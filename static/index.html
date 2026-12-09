@@ -7753,6 +7753,17 @@ function getActivePayboxLink(c){
   }
   return (c && c.payboxLink) || null;
 }
+// EXPERIMENT (super admin only): does the PayBox group link accept the amount as a URL parameter?
+// One button per guess at the parameter name; whichever one opens PayBox with the amount already
+// filled in is the one to keep. Remove once the answer is known.
+function payboxAmountExperimentHtml(link, amount){
+  if (!isSuperAdmin() || !link || !(amount > 0)) return "";
+  const sep = link.includes("?") ? "&" : "?";
+  const variants = [["amount", sep + "amount=" + amount], ["sum", sep + "sum=" + amount], ["price", sep + "price=" + amount],
+    ["value", sep + "value=" + amount], ["total", sep + "total=" + amount], ["#amount", "#amount=" + amount]];
+  return `<div style="margin-top:10px;font-size:14px;color:var(--muted);text-align:center;">🧪 ניסוי פרמטר סכום (רק לך)
+    <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px;">${variants.map(([n, suf]) => `<a href="${esc(link + suf)}" class="btn btn-sm btn-blue" style="text-decoration:none;padding:4px 10px;font-size:14px;">${n}</a>`).join("")}</div></div>`;
+}
 function getActivePayboxEntry(c){
   if (c && c.payboxLinks && c.payboxLinks.length) {
     return c.payboxLinks.find(pl => pl.id === c.activePayboxLinkId) || c.payboxLinks[0];
@@ -10111,14 +10122,14 @@ function renderPlayerScreen(gameId){
         ? `<div style="font-size:17px;color:var(--muted);margin-top:10px;">הרווח יחולק אחרי שכולם ישלמו לקבוצה</div>`
         : viewingOther ? ""   // working on someone else's screen: the transfer is theirs to make, from their own phone
         : (activePayboxLink
-            ? `<a href="${esc(activePayboxLink)}" class="btn btn-blue pay-group"><img src="/static/paybox-icon.png" style="height:20px;width:auto;display:block;"> העברה לקבוצת פייבוקס</a>`
+            ? `<a href="${esc(activePayboxLink)}" class="btn btn-blue pay-group" data-copy-amount="${Math.round(-profitForInfo)}"><img src="/static/paybox-icon.png" style="height:20px;width:auto;display:block;"> העברה לקבוצת פייבוקס</a>` + payboxAmountExperimentHtml(activePayboxLink, Math.round(-profitForInfo))
             : `<div style="font-size:16px;color:var(--muted);margin-top:10px;">לא הוגדרה קבוצת פייבוקס</div>`);
     } else if (c.settlementDefault === 'bit') {
       statusHtml = profitForInfo >= 0
         ? `<div style="font-size:17px;color:var(--muted);margin-top:10px;">הרווח יחולק אחרי שכולם ישלמו לקבוצה</div>`
         : viewingOther ? ""   // working on someone else's screen: the transfer is theirs to make, from their own phone
         : (activeBitLink
-            ? `<a href="${esc(activeBitLink)}" class="btn pay-group" style="background:#0070E0;color:#fff;"><img src="/static/bit-icon.png" style="height:20px;width:auto;display:block;"> העברה לביט הקבוצתי</a>`
+            ? `<a href="${esc(activeBitLink)}" class="btn pay-group" data-copy-amount="${Math.round(-profitForInfo)}" style="background:#0070E0;color:#fff;"><img src="/static/bit-icon.png" style="height:20px;width:auto;display:block;"> העברה לביט הקבוצתי</a>`
             : `<div style="font-size:16px;color:var(--muted);margin-top:10px;">לא הוגדרה קבוצת ביט</div>`);
     } else if (allCashedOutForSettlement && potBalancedForSettlement) {
       statusHtml = mySettlementTxns.map(t => t.from === pid ? `
@@ -10624,13 +10635,16 @@ function renderGameResultsScreen(gameId){
   let transfersHtml = "";
   let barHtml = "";
   if (isGroupPay) {
+    // a loser's group transfer: the amount (rounded to whole shekels) goes to the clipboard on tap, to paste in the app
+    const myGroupLoss = myPlayerId && balances[myPlayerId] ? Math.round(-balances[myPlayerId].profit) : 0;
+    const groupLossAttr = myGroupLoss > 0 ? ` data-copy-amount="${myGroupLoss}"` : "";
     if (c.settlementDefault === 'paybox') {
       const activeLink = getActivePayboxLink(c);
       topButtonHtml = activeLink
-        ? `<a href="${esc(activeLink)}" class="btn btn-blue btn-block" style="font-size:22px;margin-top:8px;margin-bottom:16px;display:flex;align-items:center;justify-content:center;gap:6px;"><img src="/static/paybox-icon.png" style="height:20px;width:auto;display:block;">פתיחת פייבוקס קבוצתי</a>`
+        ? `<a href="${esc(activeLink)}" class="btn btn-blue btn-block"${groupLossAttr} style="font-size:22px;margin-top:8px;margin-bottom:16px;display:flex;align-items:center;justify-content:center;gap:6px;"><img src="/static/paybox-icon.png" style="height:20px;width:auto;display:block;">פתיחת פייבוקס קבוצתי</a>`
         : `<div style="font-size:20px;color:var(--muted);margin-top:8px;margin-bottom:16px;text-align:center;">לא הוגדרה קבוצת פייבוקס</div>`;
     } else {
-      topButtonHtml = `<button class="btn btn-primary btn-block" data-open-bit-generic style="font-size:22px;margin-top:8px;margin-bottom:16px;display:flex;align-items:center;justify-content:center;gap:6px;background:#0070E0;color:#fff;"><img src="/static/bit-icon.png" style="height:20px;width:auto;display:block;">פתיחת ביט קבוצתי</button>`;
+      topButtonHtml = `<button class="btn btn-primary btn-block" data-open-bit-generic${groupLossAttr} style="font-size:22px;margin-top:8px;margin-bottom:16px;display:flex;align-items:center;justify-content:center;gap:6px;background:#0070E0;color:#fff;"><img src="/static/bit-icon.png" style="height:20px;width:auto;display:block;">פתיחת ביט קבוצתי</button>`;
     }
   } else {
     const txns = settlementWithPayments({...synthGame, playerPayments, payboxPayments}).map(t => ({...t, fromName: firstName(t.fromName), toName: firstName(t.toName)}));
