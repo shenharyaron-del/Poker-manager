@@ -1382,6 +1382,9 @@ html.theme-light.theme-sand .pp-ci-amt,html.theme-light.theme-sand .pp-ci-out{co
 .pp-ci.on .pp-ci-name{color:var(--gold);}
 .pp-ci-amt{font-size:14px;font-weight:600;color:var(--muted);}
 .pp-ci-out{font-size:14px;font-weight:600;color:var(--muted);}
+/* the players carousel on the player screen: compact, so 9 fit in a row (8 + the picked one) */
+.player-screen-scroll .pp-car .pp-ci-av{width:30px;height:30px;border-width:2px;}
+.player-screen-scroll .pp-car .pp-ci-name,.player-screen-scroll .pp-car .pp-ci-amt,.player-screen-scroll .pp-car .pp-ci-out{font-size:11px;}
 .pp-ci-return{font-size:13px;font-weight:800;color:var(--gold);}
 /* "החזר" / "חזור למשחק": the words underlined, the arrow beside them not */
 .pp-ci-return,.pp-self-return{display:inline-flex;align-items:center;gap:2px;text-decoration:none!important;}
@@ -11132,7 +11135,7 @@ function setupOneCarousel(car){
   const items = [...track.querySelectorAll(".pp-ci")];
   // As many to a row as fit (a card at least ~50px wide), never fewer than 4; when all of
   // them fit, no arrows or dots. One dot per scroll position.
-  const per = Math.max(4, Math.floor((track.clientWidth + 2) / 52));
+  const per = Math.max(4, Math.floor((track.clientWidth + 2) / (car.closest(".player-screen-scroll") ? 36 : 52)));
   car.style.setProperty("--pp-per", per);
   const fits = items.length <= per;
   car.classList.toggle("many", !fits);
