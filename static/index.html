@@ -1360,7 +1360,7 @@ html.theme-light.theme-sand .pp-ci-amt,html.theme-light.theme-sand .pp-ci-out{co
 .pp-car-track::-webkit-scrollbar{display:none;}
 .pp-ci{flex:0 0 calc((100% - (var(--pp-per,4) - 1) * 2px) / var(--pp-per,4));scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 7px;border-radius:14px;border:1.5px solid transparent;background:transparent;color:var(--text);font-family:inherit;cursor:pointer;min-width:0;}
 .pp-ci.on{border-color:var(--gold);background:rgba(212,175,55,.14);box-shadow:0 0 12px rgba(212,175,55,.25);}
-.pp-ci-av{width:46px;height:46px;border-radius:50%;background-size:cover;background-position:center;border:2.5px solid #2f9e7a;box-shadow:0 2px 6px rgba(0,0,0,.35);flex-shrink:0;}
+.pp-ci-av{width:40px;height:40px;border-radius:50%;background-size:cover;background-position:center;border:2.5px solid #2f9e7a;box-shadow:0 2px 6px rgba(0,0,0,.35);flex-shrink:0;}
 .pp-ci.on .pp-ci-av{border-color:var(--gold);}
 /* The player picked in the carousel, 17% bigger - scaled in place, so the avatar keeps its
    centre and the name/amount their line with everyone else's. */
@@ -1382,6 +1382,9 @@ html.theme-light.theme-sand .pp-ci-amt,html.theme-light.theme-sand .pp-ci-out{co
 .pp-ci.on .pp-ci-name{color:var(--gold);}
 .pp-ci-amt{font-size:14px;font-weight:600;color:var(--muted);}
 .pp-ci-out{font-size:14px;font-weight:600;color:var(--muted);}
+/* the players carousel on the player screen: compact, so 9 fit in a row (8 + the picked one) */
+.player-screen-scroll .pp-car .pp-ci-av{width:30px;height:30px;border-width:2px;}
+.player-screen-scroll .pp-car .pp-ci-name,.player-screen-scroll .pp-car .pp-ci-amt,.player-screen-scroll .pp-car .pp-ci-out{font-size:11px;}
 .pp-ci-return{font-size:13px;font-weight:800;color:var(--gold);}
 /* "החזר" / "חזור למשחק": the words underlined, the arrow beside them not */
 .pp-ci-return,.pp-self-return{display:inline-flex;align-items:center;gap:2px;text-decoration:none!important;}
@@ -11130,9 +11133,9 @@ function setupOneCarousel(car){
   const gid = car.dataset.ppCar;
   const track = car.querySelector("[data-pp-car-track]");
   const items = [...track.querySelectorAll(".pp-ci")];
-  // As many to a row as fit (a card at least ~58px wide), never fewer than 4; when all of
+  // As many to a row as fit (a card at least ~50px wide), never fewer than 4; when all of
   // them fit, no arrows or dots. One dot per scroll position.
-  const per = Math.max(4, Math.floor((track.clientWidth + 2) / 60));
+  const per = Math.max(4, Math.floor((track.clientWidth + 2) / (car.closest(".player-screen-scroll") ? 36 : 52)));
   car.style.setProperty("--pp-per", per);
   const fits = items.length <= per;
   car.classList.toggle("many", !fits);
