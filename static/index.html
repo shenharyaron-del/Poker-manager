@@ -7753,6 +7753,17 @@ function getActivePayboxLink(c){
   }
   return (c && c.payboxLink) || null;
 }
+// EXPERIMENT (super admin only): does the PayBox group link accept the amount as a URL parameter?
+// One button per guess at the parameter name; whichever one opens PayBox with the amount already
+// filled in is the one to keep. Remove once the answer is known.
+function payboxAmountExperimentHtml(link, amount){
+  if (!isSuperAdmin() || !link || !(amount > 0)) return "";
+  const sep = link.includes("?") ? "&" : "?";
+  const variants = [["amount", sep + "amount=" + amount], ["sum", sep + "sum=" + amount], ["price", sep + "price=" + amount],
+    ["value", sep + "value=" + amount], ["total", sep + "total=" + amount], ["#amount", "#amount=" + amount]];
+  return `<div style="margin-top:10px;font-size:14px;color:var(--muted);text-align:center;">🧪 ניסוי פרמטר סכום (רק לך)
+    <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px;">${variants.map(([n, suf]) => `<a href="${esc(link + suf)}" class="btn btn-sm btn-blue" style="text-decoration:none;padding:4px 10px;font-size:14px;">${n}</a>`).join("")}</div></div>`;
+}
 function getActivePayboxEntry(c){
   if (c && c.payboxLinks && c.payboxLinks.length) {
     return c.payboxLinks.find(pl => pl.id === c.activePayboxLinkId) || c.payboxLinks[0];
@@ -10111,7 +10122,7 @@ function renderPlayerScreen(gameId){
         ? `<div style="font-size:17px;color:var(--muted);margin-top:10px;">הרווח יחולק אחרי שכולם ישלמו לקבוצה</div>`
         : viewingOther ? ""   // working on someone else's screen: the transfer is theirs to make, from their own phone
         : (activePayboxLink
-            ? `<a href="${esc(activePayboxLink)}" class="btn btn-blue pay-group" data-copy-amount="${Math.round(-profitForInfo)}"><img src="/static/paybox-icon.png" style="height:20px;width:auto;display:block;"> העברה לקבוצת פייבוקס</a>`
+            ? `<a href="${esc(activePayboxLink)}" class="btn btn-blue pay-group" data-copy-amount="${Math.round(-profitForInfo)}"><img src="/static/paybox-icon.png" style="height:20px;width:auto;display:block;"> העברה לקבוצת פייבוקס</a>` + payboxAmountExperimentHtml(activePayboxLink, Math.round(-profitForInfo))
             : `<div style="font-size:16px;color:var(--muted);margin-top:10px;">לא הוגדרה קבוצת פייבוקס</div>`);
     } else if (c.settlementDefault === 'bit') {
       statusHtml = profitForInfo >= 0
