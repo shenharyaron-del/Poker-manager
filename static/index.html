@@ -4703,9 +4703,9 @@ let playerListMode = (() => { try { const m = localStorage.getItem("poker-player
 // ("carousel"), and - with more than 6 - the row of 6 with the 7th above its right end and the
 // 8th above its left end ("arch", the ח icon); a 9th and on scroll in the row. Buttons on the
 // frame line show the other modes (one tap to each).
-function effPlayerMode(n){ return playerListMode === "arch" && n <= 6 ? "carousel" : playerListMode; }
+function effPlayerMode(n){ return playerListMode === "arch" && n < 6 ? "carousel" : playerListMode; }
 // the modes to offer as buttons: every one but the current (all three only with more than 6 players)
-function otherPlayerModes(n){ const cur = effPlayerMode(n); return ["solo", "carousel"].concat(n > 6 ? ["arch"] : []).filter(m => m !== cur); }
+function otherPlayerModes(n){ const cur = effPlayerMode(n); return ["solo", "carousel"].concat(n >= 6 ? ["arch"] : []).filter(m => m !== cur); }
 const PLAYER_MODE_ICONS = {
   solo: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>`,
   carousel: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M6.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><circle cx="4.5" cy="10" r="2.2"/><circle cx="19.5" cy="10" r="2.2"/><path d="M1 19c0-2.3 1.4-3.8 3.5-3.8M23 19c0-2.3-1.4-3.8-3.5-3.8"/></svg>`,
@@ -10527,7 +10527,7 @@ function renderPlayerScreen(gameId){
         })()}
         ${(notStarted && !cashedOut && canStartGame) ? `<button type="button" class="btn btn-primary btn-block gs-start${(g.seats || []).filter(Boolean).length >= 4 ? " cta-glow" : ""}" data-start-game="${g.id}">${icon('check')} תחילת משחק</button>` : ""}
         ${actStrip}
-        <div class="pp-mode-wrap${carouselHtml ? " has-car" : ""}${(canActForOthers(g) && !notStarted && othersTonight.length > 0) ? " has-btn" + (othersTonight.length > 6 ? " has-btn2" : "") : ""}">
+        <div class="pp-mode-wrap${carouselHtml ? " has-car" : ""}${(canActForOthers(g) && !notStarted && othersTonight.length > 0) ? " has-btn" + (othersTonight.length >= 6 ? " has-btn2" : "") : ""}">
         ${(canActForOthers(g) && !notStarted && othersTonight.length > 0) ? otherPlayerModes(othersTonight.length).map(m => `<button type="button" class="pp-mode-btn" data-toggle-player-mode="${m}" title="${PLAYER_MODE_TITLES[m]}" aria-label="${PLAYER_MODE_TITLES[m]}">${PLAYER_MODE_ICONS[m]}</button>`).join("") : ""}
         ${carouselHtml}
         ${carouselHtml ? "" : nameHtml}
@@ -11115,11 +11115,13 @@ const EYE_SVG = `<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="tr
 const EYE_OFF_SVG = `<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M4 20L20 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 function playersCarouselHtml(key, g, c, ids, {onId = null, meId = null, attr, under = null, legend = "", footer = "", top = "", arch = false}){
   if (!ids.length && !footer) return "";   // everyone hidden still keeps the frame for "הצג"
-  // "arch": the 7th and 8th above the ends of the row of 6 (the 7th over the first, the 8th over
-  // the last); a 9th and on stay in the row, which scrolls
-  const useArch = arch && ids.length > 6;
-  const raisedIds = useArch ? ids.slice(6, 8) : [];
-  const rowIds = useArch ? ids.slice(0, 6).concat(ids.slice(8)) : ids;
+  // "arch" (6 or more others): with 6 or 7, a row of 5 (full size) and the rest above its ends
+  // (the first over the right end, the second over the left); from 8 a row of 6 (the smaller
+  // size) with two above; a 9th and on stay in the row, which scrolls
+  const useArch = arch && ids.length >= 6;
+  const archRow = ids.length >= 8 ? 6 : 5;
+  const raisedIds = useArch ? ids.slice(archRow, archRow + 2) : [];
+  const rowIds = useArch ? ids.slice(0, archRow).concat(ids.slice(archRow + 2)) : ids;
   const itemHtml = id => {
     const out = id in (g.cashouts || {});
     const rp = c.roster.find(r => r.id === id);
@@ -11129,9 +11131,9 @@ function playersCarouselHtml(key, g, c, ids, {onId = null, meId = null, attr, un
       <bdi class="pp-ci-name">${esc(tableShortName(g, id))}</bdi>${under ? under(id) : ""}</button>`;
   };
   const items = rowIds.map(itemHtml).join("");
-  const many = useArch ? rowIds.length > 6 : ids.length > 4;   // trimmed in setupPlayerCarousel to what fits
+  const many = useArch ? rowIds.length > archRow : ids.length > 4;   // trimmed in setupPlayerCarousel to what fits
   // A fieldset, so a legend (when there is one) sits on the frame itself.
-  return `<fieldset class="pp-car${many ? " many" : ""}${useArch ? " arch" : ""}${under ? "" : " names-only"}${legend ? " has-legend" : ""}" data-pp-car="${key}">
+  return `<fieldset class="pp-car${many ? " many" : ""}${useArch ? " arch" : ""}${under ? "" : " names-only"}${legend ? " has-legend" : ""}" data-pp-car="${key}" data-pp-row="${useArch ? archRow : 5}">
     ${legend ? `<legend class="pp-car-legend">${esc(legend)}</legend>` : ""}${useArch ? "" : top}
     ${useArch ? `<div class="pp-car-top">${itemHtml(raisedIds[0])}<div class="pp-car-top-mid">${top}</div>${raisedIds[1] ? itemHtml(raisedIds[1]) : `<span class="pp-ci pp-ci-ph" aria-hidden="true"></span>`}</div>` : ""}
     <div class="pp-car-row">
@@ -11157,10 +11159,10 @@ function setupOneCarousel(car){
   // them fit, no arrows or dots. One dot per scroll position.
   let per = Math.max(4, Math.floor((track.clientWidth + 2) / 60));
   if (car.closest(".player-screen-scroll")) {
-    // Player screen: the usual size while everyone fits; with more players the cards (and the
-    // avatars / text in them) shrink to keep them in one row, down to 6 to a row - beyond
-    // that the rest scroll.
-    per = car.classList.contains("arch") ? 6 : Math.max(per, Math.min(items.length, 6));
+    // Player screen: 5 to a row at the full size (a 6th and on are past the arrow); in the ח
+    // mode the row is 5 (full size) or, from 8 others, 6 (the smaller size - avatars and text
+    // shrink to fit) - see data-pp-row.
+    per = Number(car.dataset.ppRow) || 5;
     const av = Math.min(46, Math.round(track.clientWidth / per * 0.7)), r = av / 46;
     car.style.setProperty("--pp-av", av + "px");
     car.style.setProperty("--pp-fs", Math.max(12, Math.round(15 * r)) + "px");
