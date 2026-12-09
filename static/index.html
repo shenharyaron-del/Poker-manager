@@ -1570,8 +1570,10 @@ html.theme-light .pp-pick-other{color:#9a5f12;}
    the same spot in every mode, so it never moves; the line is cut out behind it. With no frame
    (one player) it keeps that spot, above the name card. */
 .pp-mode-wrap .pp-mode-btn{top:-3px;bottom:auto;left:8px;width:26px;height:26px;}
+.pp-mode-wrap .pp-mode-btn + .pp-mode-btn{left:40px;}
 .pp-mode-wrap .pp-mode-btn svg{width:17px;height:17px;}
 .pp-mode-wrap.has-btn.has-car .pp-car{clip-path:path(evenodd,"M-300 -300H3000V3000H-300Z M21 -16a16 16 0 1 0 0 32a16 16 0 1 0 0 -32Z");}
+.pp-mode-wrap.has-btn2.has-car .pp-car{clip-path:path(evenodd,"M-300 -300H3000V3000H-300Z M21 -16a16 16 0 1 0 0 32a16 16 0 1 0 0 -32Z M53 -16a16 16 0 1 0 0 32a16 16 0 1 0 0 -32Z");}
 .pp-mode-btn{position:absolute;top:2px;left:2px;z-index:3;width:32px;height:32px;padding:0;border-radius:50%;border:1.5px solid var(--gold);background:transparent;color:var(--gold);display:flex;align-items:center;justify-content:center;cursor:pointer;}
 .pp-mode-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 html.theme-light .pp-mode-btn{color:#9a5f12;border-color:#a9753a;}
@@ -4699,9 +4701,11 @@ let tableSubView = "player";
 let playerListMode = (() => { try { const m = localStorage.getItem("poker-player-mode"); return m === "carousel" || m === "arch" ? m : "solo"; } catch(e) { return "solo"; } })();
 // Three ways to list the other players: one at a time ("solo"), one row that scrolls
 // ("carousel"), and - with more than 6 - the row of 6 with the 7th above its right end and the
-// 8th above its left end ("arch", the ח icon); a 9th and on scroll in the row. The toggle cycles them.
+// 8th above its left end ("arch", the ח icon); a 9th and on scroll in the row. Buttons on the
+// frame line show the other modes (one tap to each).
 function effPlayerMode(n){ return playerListMode === "arch" && n <= 6 ? "carousel" : playerListMode; }
-function nextPlayerMode(n){ const cur = effPlayerMode(n); return cur === "solo" ? "carousel" : cur === "carousel" ? (n > 6 ? "arch" : "solo") : "solo"; }
+// the modes to offer as buttons: every one but the current (all three only with more than 6 players)
+function otherPlayerModes(n){ const cur = effPlayerMode(n); return ["solo", "carousel"].concat(n > 6 ? ["arch"] : []).filter(m => m !== cur); }
 const PLAYER_MODE_ICONS = {
   solo: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>`,
   carousel: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M6.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><circle cx="4.5" cy="10" r="2.2"/><circle cx="19.5" cy="10" r="2.2"/><path d="M1 19c0-2.3 1.4-3.8 3.5-3.8M23 19c0-2.3-1.4-3.8-3.5-3.8"/></svg>`,
@@ -10523,8 +10527,8 @@ function renderPlayerScreen(gameId){
         })()}
         ${(notStarted && !cashedOut && canStartGame) ? `<button type="button" class="btn btn-primary btn-block gs-start${(g.seats || []).filter(Boolean).length >= 4 ? " cta-glow" : ""}" data-start-game="${g.id}">${icon('check')} תחילת משחק</button>` : ""}
         ${actStrip}
-        <div class="pp-mode-wrap${carouselHtml ? " has-car" : ""}${(canActForOthers(g) && !notStarted && othersTonight.length > 0) ? " has-btn" : ""}">
-        ${(canActForOthers(g) && !notStarted && othersTonight.length > 0) ? (() => { const nx = nextPlayerMode(othersTonight.length); return `<button type="button" class="pp-mode-btn" data-toggle-player-mode title="${PLAYER_MODE_TITLES[nx]}" aria-label="${PLAYER_MODE_TITLES[nx]}">${PLAYER_MODE_ICONS[nx]}</button>`; })() : ""}
+        <div class="pp-mode-wrap${carouselHtml ? " has-car" : ""}${(canActForOthers(g) && !notStarted && othersTonight.length > 0) ? " has-btn" + (othersTonight.length > 6 ? " has-btn2" : "") : ""}">
+        ${(canActForOthers(g) && !notStarted && othersTonight.length > 0) ? otherPlayerModes(othersTonight.length).map(m => `<button type="button" class="pp-mode-btn" data-toggle-player-mode="${m}" title="${PLAYER_MODE_TITLES[m]}" aria-label="${PLAYER_MODE_TITLES[m]}">${PLAYER_MODE_ICONS[m]}</button>`).join("") : ""}
         ${carouselHtml}
         ${carouselHtml ? "" : nameHtml}
         ${soloPick ? `<button type="button" class="pp-pick-other" data-pick-view-open>בחר שחקן אחר ›</button>` : ""}
@@ -14552,7 +14556,7 @@ function attachHandlers(){
   app.querySelectorAll("[data-toggle-player-mode]").forEach(el => el.onclick = () => {
     const g = getGame(nav.gameId), my = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
     const n = g.players.filter(pl => pl.id !== my && ((g.seats || []).includes(pl.id) || pl.id in (g.cashouts || {}))).length;
-    playerListMode = nextPlayerMode(n);
+    playerListMode = ["solo", "carousel", "arch"].includes(el.dataset.togglePlayerMode) ? el.dataset.togglePlayerMode : "carousel";
     try { localStorage.setItem("poker-player-mode", playerListMode); } catch(e) {}
     playerViewTarget = null; modal = null; render();
   });
