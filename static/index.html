@@ -1358,6 +1358,8 @@ html.theme-light.theme-sand .pp-ci-amt,html.theme-light.theme-sand .pp-ci-out{co
 .pp-car-track{display:flex;gap:2px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;}
 .pp-car:not(.many) .pp-car-track{justify-content:center;}
 .pp-car-track::-webkit-scrollbar{display:none;}
+/* "arch" mode: the 7th and 8th over the two ends of the row of 6 */
+.pp-car-top{display:flex;justify-content:space-between;gap:2px;}
 .pp-ci{flex:0 0 calc((100% - (var(--pp-per,4) - 1) * 2px) / var(--pp-per,4));scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 7px;border-radius:14px;border:1.5px solid transparent;background:transparent;color:var(--text);font-family:inherit;cursor:pointer;min-width:0;}
 .pp-ci.on{border-color:var(--gold);background:rgba(212,175,55,.14);box-shadow:0 0 12px rgba(212,175,55,.25);}
 .pp-ci-av{width:46px;height:46px;border-radius:50%;background-size:cover;background-position:center;border:2.5px solid #2f9e7a;box-shadow:0 2px 6px rgba(0,0,0,.35);flex-shrink:0;}
@@ -4687,7 +4689,19 @@ let tableSubView = "player";
 // How the players are shown on the "משחק" tab (☰ menu, kept on this device): "carousel" -
 // the players carousel (mode א); "solo" (the default) - the chosen player as the main one
 // with "בחר שחקן אחר" under it (mode ב).
-let playerListMode = (() => { try { return localStorage.getItem("poker-player-mode") === "carousel" ? "carousel" : "solo"; } catch(e) { return "solo"; } })();
+let playerListMode = (() => { try { const m = localStorage.getItem("poker-player-mode"); return m === "carousel" || m === "arch" ? m : "solo"; } catch(e) { return "solo"; } })();
+// Three ways to list the other players: one at a time ("solo"), one row that scrolls
+// ("carousel"), and - with more than 6 - the row of 6 with the 7th above its right end and the
+// 8th above its left end ("arch", the ח icon); a 9th and on scroll in the row. The toggle cycles them.
+function effPlayerMode(n){ return playerListMode === "arch" && n <= 6 ? "carousel" : playerListMode; }
+function nextPlayerMode(n){ const cur = effPlayerMode(n); return cur === "solo" ? "carousel" : cur === "carousel" ? (n > 6 ? "arch" : "solo") : "solo"; }
+const PLAYER_MODE_ICONS = {
+  solo: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>`,
+  carousel: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M6.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><circle cx="4.5" cy="10" r="2.2"/><circle cx="19.5" cy="10" r="2.2"/><path d="M1 19c0-2.3 1.4-3.8 3.5-3.8M23 19c0-2.3-1.4-3.8-3.5-3.8"/></svg>`,
+  // people in the shape of a ח: three along the top, one down each end
+  arch: `<svg viewBox="0 0 24 24"><circle cx="5" cy="4.5" r="1.8"/><circle cx="12" cy="4.5" r="1.8"/><circle cx="19" cy="4.5" r="1.8"/><path d="M2.4 10.5a2.6 2.6 0 0 1 5.2 0M9.4 10.5a2.6 2.6 0 0 1 5.2 0M16.4 10.5a2.6 2.6 0 0 1 5.2 0"/><circle cx="5" cy="15.5" r="1.8"/><circle cx="19" cy="15.5" r="1.8"/><path d="M2.4 21.5a2.6 2.6 0 0 1 5.2 0M16.4 21.5a2.6 2.6 0 0 1 5.2 0"/></svg>`
+};
+const PLAYER_MODE_TITLES = {solo: "הצג שחקן יחיד", carousel: "הצג את כל השחקנים", arch: "הצג את השחקנים בצורת ח"};
 // Inline "custom amount" toggle for the player screen's one-tap buy-in row.
 let playerScreenCustomOpen = false;
 // Which of the player screen's two tabs (own purchase history vs the table's whole
@@ -10448,7 +10462,7 @@ function renderPlayerScreen(gameId){
     const footer = !n ? "" : selNote + `<button type="button" class="out-tg${hiding ? " hiding" : ""}" data-toggle-out-players>${hiding ? EYE_SVG : EYE_OFF_SVG} ${
       n === 1 ? (hiding ? "הצג את מי שיצא" : "הסתר את מי שיצא") : `${hiding ? "הצג" : "הסתר"} ${n} שיצאו`}</button>`;
     const shownIds = hiding ? othersTonight.filter(id => !hideable.includes(id) || id === pid) : othersTonight;
-    return playersCarouselHtml("player:" + g.id, g, c, tableSeatOrder(g, shownIds, myPlayerId), { footer, top: hiding && meOut && pid !== myPlayerId ? "" : nameHtml,
+    return playersCarouselHtml("player:" + g.id, g, c, tableSeatOrder(g, shownIds, myPlayerId), { arch: effPlayerMode(othersTonight.length) === "arch", footer, top: hiding && meOut && pid !== myPlayerId ? "" : nameHtml,
       // before "תחילת משחק" it's only who's at the table (nobody to pick yet - no rebuys)
       onId: notStarted ? null : pid, attr: canActForOthers(g) && !notStarted ? "data-pp-view" : "data-pp-noview",
       // The table's admins (and tonight's treasurer) act for someone else - for them the frame says so.
@@ -10515,9 +10529,7 @@ function renderPlayerScreen(gameId){
         ${(notStarted && !cashedOut && canStartGame) ? `<button type="button" class="btn btn-primary btn-block gs-start${(g.seats || []).filter(Boolean).length >= 4 ? " cta-glow" : ""}" data-start-game="${g.id}">${icon('check')} תחילת משחק</button>` : ""}
         ${actStrip}
         <div class="pp-mode-wrap${carouselHtml ? " has-car" : ""}">
-        ${(canActForOthers(g) && !notStarted && othersTonight.length > 0) ? `<button type="button" class="pp-mode-btn" data-toggle-player-mode title="${playerListMode === "solo" ? "הצג את כל השחקנים" : "הצג שחקן יחיד"}" aria-label="${playerListMode === "solo" ? "הצג את כל השחקנים" : "הצג שחקן יחיד"}">${playerListMode === "solo"
-          ? `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M6.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><circle cx="4.5" cy="10" r="2.2"/><circle cx="19.5" cy="10" r="2.2"/><path d="M1 19c0-2.3 1.4-3.8 3.5-3.8M23 19c0-2.3-1.4-3.8-3.5-3.8"/></svg>`
-          : `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>`}</button>` : ""}
+        ${(canActForOthers(g) && !notStarted && othersTonight.length > 0) ? (() => { const nx = nextPlayerMode(othersTonight.length); return `<button type="button" class="pp-mode-btn" data-toggle-player-mode title="${PLAYER_MODE_TITLES[nx]}" aria-label="${PLAYER_MODE_TITLES[nx]}">${PLAYER_MODE_ICONS[nx]}</button>`; })() : ""}
         ${carouselHtml}
         ${carouselHtml ? "" : nameHtml}
         ${soloPick ? `<button type="button" class="pp-pick-other" data-pick-view-open>בחר שחקן אחר ›</button>` : ""}
@@ -11103,20 +11115,27 @@ const RETURN_ICON = `<svg class="ret-ic" viewBox="0 0 24 24" aria-hidden="true">
 let hideOutPlayers = (() => { try { return localStorage.getItem("poker-hide-out-players") === "1"; } catch(e) { return false; } })();
 const EYE_SVG = `<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>`;
 const EYE_OFF_SVG = `<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M4 20L20 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
-function playersCarouselHtml(key, g, c, ids, {onId = null, meId = null, attr, under = null, legend = "", footer = "", top = ""}){
+function playersCarouselHtml(key, g, c, ids, {onId = null, meId = null, attr, under = null, legend = "", footer = "", top = "", arch = false}){
   if (!ids.length && !footer) return "";   // everyone hidden still keeps the frame for "הצג"
-  const items = ids.map(id => {
+  // "arch": the 7th and 8th above the ends of the row of 6 (the 7th over the first, the 8th over
+  // the last); a 9th and on stay in the row, which scrolls
+  const useArch = arch && ids.length > 6;
+  const raisedIds = useArch ? ids.slice(6, 8) : [];
+  const rowIds = useArch ? ids.slice(0, 6).concat(ids.slice(8)) : ids;
+  const itemHtml = id => {
     const out = id in (g.cashouts || {});
     const rp = c.roster.find(r => r.id === id);
     const photo = (rp && getPlayerPhoto(rp)) || "/static/logo-watermark.png";
     return `<button type="button" class="pp-ci${id === onId ? " on" : ""}${id === meId ? " me" : ""}${out ? " out" : ""}" ${attr}="${id}">${id === gameTreasurer(g) ? TREASURER_TAG : ""}
       <span class="pp-ci-av" style="background-image:url('${photo}')"></span>
       <bdi class="pp-ci-name">${esc(tableShortName(g, id))}</bdi>${under ? under(id) : ""}</button>`;
-  }).join("");
-  const many = ids.length > 4;   // trimmed in setupPlayerCarousel to what fits
+  };
+  const items = rowIds.map(itemHtml).join("");
+  const many = useArch ? rowIds.length > 6 : ids.length > 4;   // trimmed in setupPlayerCarousel to what fits
   // A fieldset, so a legend (when there is one) sits on the frame itself.
-  return `<fieldset class="pp-car${many ? " many" : ""}${under ? "" : " names-only"}${legend ? " has-legend" : ""}" data-pp-car="${key}">
+  return `<fieldset class="pp-car${many ? " many" : ""}${useArch ? " arch" : ""}${under ? "" : " names-only"}${legend ? " has-legend" : ""}" data-pp-car="${key}">
     ${legend ? `<legend class="pp-car-legend">${esc(legend)}</legend>` : ""}${top}
+    ${useArch ? `<div class="pp-car-top">${raisedIds.map(itemHtml).join("")}</div>` : ""}
     <div class="pp-car-row">
     ${many ? `<button type="button" class="pp-car-arrow prev" data-pp-car-step="1" aria-label="הקודם"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>` : ""}
     <div class="pp-car-track" data-pp-car-track>${items}</div>
@@ -11143,7 +11162,7 @@ function setupOneCarousel(car){
     // Player screen: the usual size while everyone fits; with more players the cards (and the
     // avatars / text in them) shrink to keep them in one row, down to 6 to a row - beyond
     // that the rest scroll.
-    per = Math.max(per, Math.min(items.length, 6));
+    per = car.classList.contains("arch") ? 6 : Math.max(per, Math.min(items.length, 6));
     const av = Math.min(46, Math.round(track.clientWidth / per * 0.7)), r = av / 46;
     car.style.setProperty("--pp-av", av + "px");
     car.style.setProperty("--pp-fs", Math.max(12, Math.round(15 * r)) + "px");
@@ -14541,7 +14560,9 @@ function attachHandlers(){
   };
   app.querySelectorAll("[data-pp-back-me]").forEach(el => el.onclick = () => { playerViewTarget = null; render(); });
   app.querySelectorAll("[data-toggle-player-mode]").forEach(el => el.onclick = () => {
-    playerListMode = playerListMode === "solo" ? "carousel" : "solo";
+    const g = getGame(nav.gameId), my = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
+    const n = g.players.filter(pl => pl.id !== my && ((g.seats || []).includes(pl.id) || pl.id in (g.cashouts || {}))).length;
+    playerListMode = nextPlayerMode(n);
     try { localStorage.setItem("poker-player-mode", playerListMode); } catch(e) {}
     playerViewTarget = null; modal = null; render();
   });
