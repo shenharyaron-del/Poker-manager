@@ -10342,10 +10342,10 @@ function renderPlayerScreen(gameId){
   // 10th is me - the last of the other 9), so the tiles stay at 8, two rows, on every phone.
   const othersTonight = g.players.filter(pl => pl.id !== myPlayerId && ((g.seats||[]).includes(pl.id) || pl.id in (g.cashouts||{}))).map(pl => pl.id);
   // No players frame - just the player I'm on, and a "בחר שחקן אחר" button (a list):
-  // mode ב of the menu, when someone else is the treasurer (view only), and for everyone
-  // once my own night is over.
+  // mode ב of the menu, or when someone else is the treasurer (view only). Leaving the
+  // table doesn't change the mode - the solo / carousel toggle stays after "סיימתי".
   const iAmOut = !!myPlayerId && myPlayerId in (g.cashouts || {});
-  const soloPick = (playerListMode === "solo" || !canActForOthers(g) || iAmOut) && !notStarted && othersTonight.length > 0;
+  const soloPick = (playerListMode === "solo" || !canActForOthers(g)) && !notStarted && othersTonight.length > 0;
   const sideId = null;   // everyone is in the carousel now (the 10th seat included)
   const playerTile = (id, cls) => {
     const out = id in (g.cashouts||{});
@@ -10509,7 +10509,7 @@ function renderPlayerScreen(gameId){
         ${(notStarted && !cashedOut && canStartGame) ? `<button type="button" class="btn btn-primary btn-block gs-start${(g.seats || []).filter(Boolean).length >= 4 ? " cta-glow" : ""}" data-start-game="${g.id}">${icon('check')} תחילת משחק</button>` : ""}
         ${actStrip}
         <div class="pp-mode-wrap${carouselHtml ? " has-car" : ""}">
-        ${(canActForOthers(g) && !iAmOut && !notStarted && othersTonight.length > 0) ? `<button type="button" class="pp-mode-btn" data-toggle-player-mode title="${playerListMode === "solo" ? "הצג את כל השחקנים" : "הצג שחקן יחיד"}" aria-label="${playerListMode === "solo" ? "הצג את כל השחקנים" : "הצג שחקן יחיד"}">${playerListMode === "solo"
+        ${(canActForOthers(g) && !notStarted && othersTonight.length > 0) ? `<button type="button" class="pp-mode-btn" data-toggle-player-mode title="${playerListMode === "solo" ? "הצג את כל השחקנים" : "הצג שחקן יחיד"}" aria-label="${playerListMode === "solo" ? "הצג את כל השחקנים" : "הצג שחקן יחיד"}">${playerListMode === "solo"
           ? `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M6.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><circle cx="4.5" cy="10" r="2.2"/><circle cx="19.5" cy="10" r="2.2"/><path d="M1 19c0-2.3 1.4-3.8 3.5-3.8M23 19c0-2.3-1.4-3.8-3.5-3.8"/></svg>`
           : `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>`}</button>` : ""}
         ${carouselHtml}
