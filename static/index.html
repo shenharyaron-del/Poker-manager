@@ -10449,20 +10449,8 @@ function renderPlayerScreen(gameId){
   const carouselHtml = soloPick ? "" : (() => {
     const totals = {};
     (g.buyins || []).forEach(b => { totals[b.playerId] = (totals[b.playerId] || 0) + (b.amount || 0); });
-    // "הסתר / הצג שיצאו" under the players (and their dots), centered: who's left the table can
-    // be hidden - the one being looked at too (the screen stays on their numbers - their name is
-    // above them - there's nothing left to do for them, and "הצג" brings the tile back for "החזר")
-    const hideable = othersTonight.filter(id => id in (g.cashouts || {}));
-    // my own card (at the top of the frame) counts too once I've left - and goes with the others
-    const meOut = !!myPlayerId && myPlayerId in (g.cashouts || {});
-    const n = hideable.length + (meOut ? 1 : 0), hiding = hideOutPlayers && n > 0;
-    // the one being looked at is among the hidden: say so, over the link
-    // the one being looked at stays shown even while hiding (it's the screen's subject)
-    const selNote = "";
-    const footer = !n ? "" : selNote + `<button type="button" class="out-tg${hiding ? " hiding" : ""}" data-toggle-out-players>${hiding ? EYE_SVG : EYE_OFF_SVG} ${
-      n === 1 ? (hiding ? "הצג את מי שיצא" : "הסתר את מי שיצא") : `${hiding ? "הצג" : "הסתר"} ${n} שיצאו`}</button>`;
-    const shownIds = hiding ? othersTonight.filter(id => !hideable.includes(id) || id === pid) : othersTonight;
-    return playersCarouselHtml("player:" + g.id, g, c, tableSeatOrder(g, shownIds, myPlayerId), { arch: effPlayerMode(othersTonight.length) === "arch", footer, top: hiding && meOut && pid !== myPlayerId ? "" : nameHtml,
+    const shownIds = othersTonight;
+    return playersCarouselHtml("player:" + g.id, g, c, tableSeatOrder(g, shownIds, myPlayerId), { arch: effPlayerMode(othersTonight.length) === "arch", top: nameHtml,
       // before "תחילת משחק" it's only who's at the table (nobody to pick yet - no rebuys)
       onId: notStarted ? null : pid, attr: canActForOthers(g) && !notStarted ? "data-pp-view" : "data-pp-noview",
       // The table's admins (and tonight's treasurer) act for someone else - for them the frame says so.
@@ -11111,7 +11099,6 @@ const TREASURER_ICON = `<span class="tr-ic"><img src="/static/treasurer.webp" wi
 // The "גיזבר" tag over the treasurer's picture - in the players carousel and on the table.
 const TREASURER_TAG = `<span class="tr-tag">גיזבר</span>`;
 const RETURN_ICON = `<svg class="ret-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6.5h5.5a5 5 0 0 1 0 10H4.5M8.5 12.5l-4 4 4 4"/></svg>`;
-// The player screen's carousel: who's left the table hidden (this device; see out-tg)
 let hideOutPlayers = (() => { try { return localStorage.getItem("poker-hide-out-players") === "1"; } catch(e) { return false; } })();
 const EYE_SVG = `<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>`;
 const EYE_OFF_SVG = `<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M4 20L20 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>`;
@@ -13619,10 +13606,6 @@ function attachHandlers(){
     tip.style.top = (r.top - tip.offsetHeight - 8) + "px";
     tip.style.left = Math.max(8, Math.min(window.innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2)) + "px";
     setTimeout(() => { tip.classList.add("out"); setTimeout(() => tip.remove(), 300); }, Number(el.dataset.tipMs) || 3000);
-  });
-  // "הסתר / הצג שיצאו" under the carousel
-  app.querySelectorAll("[data-toggle-out-players]").forEach(el => {
-    el.onclick = (e) => { e.stopPropagation(); hideOutPlayers = !hideOutPlayers; try { localStorage.setItem("poker-hide-out-players", hideOutPlayers ? "1" : "0"); } catch(err) {} render(); };
   });
   // "👤 אני": on the frame's top line, level with its title; opens the frame, scrolls to my row
   app.querySelectorAll("[data-me-jump]").forEach(el => {
