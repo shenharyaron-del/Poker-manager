@@ -2090,7 +2090,8 @@ html.theme-light .tr-note b{color:#9a5f12;}
 .player-screen-scroll .night-recap{margin-top:0!important;}
 .rb-frame > legend{letter-spacing:.03em;}
 .rb-frame .rb-chips{margin:6px 0 4px;}
-.rb-hist{flex:1;min-width:0;text-align:left;font-size:15px;line-height:1.5;color:var(--muted);}
+.rb-chips-in{flex:1;min-width:0;display:flex;justify-content:center;gap:10px;}
+.rb-hist{flex:0 0 auto;text-align:right;font-size:15px;line-height:1.5;color:var(--muted);}
 .rb-hist div{white-space:nowrap;}
 .rb-chips + .rb-hist{margin-top:8px;}
 /* rebuy chips: red / green / black by amount order, white for "אחר"; the amount looks engraved */
@@ -10205,8 +10206,10 @@ function renderPlayerScreen(gameId){
   const histBeside = amounts.length + (allowOther ? 1 : 0) < 4;
   const rebuyHtml = `
     <div class="rb-chips"${histBeside && histHtml ? ' style="align-items:center;"' : amounts.length + (allowOther ? 1 : 0) < 3 ? ' style="justify-content:center;gap:16px;"' : ""}>
+      ${histBeside && histHtml ? '<div class="rb-chips-in">' : ""}
       ${amounts.map((v, i) => `<button class="rb-chip rb-c${i}" data-rb-pick="${v}" ${rebuyLocked?'disabled':''}><span>₪${v}</span></button>`).join("")}
       ${allowOther ? `<button class="rb-chip${picked==='other'?' on':''}" data-rb-pick="other" ${rebuyLocked?'disabled':''}><span>אחר</span></button>` : ""}
+      ${histBeside && histHtml ? "</div>" : ""}
       ${histBeside ? histHtml : ""}
     </div>
     ${histBeside ? "" : histHtml}
