@@ -1360,7 +1360,7 @@ html.theme-light.theme-sand .pp-ci-amt,html.theme-light.theme-sand .pp-ci-out{co
 .pp-car-track::-webkit-scrollbar{display:none;}
 .pp-ci{flex:0 0 calc((100% - (var(--pp-per,4) - 1) * 2px) / var(--pp-per,4));scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 7px;border-radius:14px;border:1.5px solid transparent;background:transparent;color:var(--text);font-family:inherit;cursor:pointer;min-width:0;}
 .pp-ci.on{border-color:var(--gold);background:rgba(212,175,55,.14);box-shadow:0 0 12px rgba(212,175,55,.25);}
-.pp-ci-av{width:40px;height:40px;border-radius:50%;background-size:cover;background-position:center;border:2.5px solid #2f9e7a;box-shadow:0 2px 6px rgba(0,0,0,.35);flex-shrink:0;}
+.pp-ci-av{width:46px;height:46px;border-radius:50%;background-size:cover;background-position:center;border:2.5px solid #2f9e7a;box-shadow:0 2px 6px rgba(0,0,0,.35);flex-shrink:0;}
 .pp-ci.on .pp-ci-av{border-color:var(--gold);}
 /* The player picked in the carousel, 17% bigger - scaled in place, so the avatar keeps its
    centre and the name/amount their line with everyone else's. */
@@ -1382,9 +1382,12 @@ html.theme-light.theme-sand .pp-ci-amt,html.theme-light.theme-sand .pp-ci-out{co
 .pp-ci.on .pp-ci-name{color:var(--gold);}
 .pp-ci-amt{font-size:14px;font-weight:600;color:var(--muted);}
 .pp-ci-out{font-size:14px;font-weight:600;color:var(--muted);}
-/* the players carousel on the player screen: compact, so 9 fit in a row (8 + the picked one) */
-.player-screen-scroll .pp-car .pp-ci-av{width:30px;height:30px;border-width:2px;}
-.player-screen-scroll .pp-car .pp-ci-name,.player-screen-scroll .pp-car .pp-ci-amt,.player-screen-scroll .pp-car .pp-ci-out{font-size:11px;}
+/* the players carousel on the player screen: full size with few players, shrinking as more join
+   so they all stay in one row, down to the size that fits 6 (more than that scroll) - the JS
+   sets --pp-av / --pp-fs */
+.player-screen-scroll .pp-car .pp-ci-av{width:var(--pp-av,46px);height:var(--pp-av,46px);}
+.player-screen-scroll .pp-car .pp-ci-name{font-size:var(--pp-fs,15px);}
+.player-screen-scroll .pp-car .pp-ci-amt,.player-screen-scroll .pp-car .pp-ci-out{font-size:var(--pp-fs2,14px);}
 .pp-ci-return{font-size:13px;font-weight:800;color:var(--gold);}
 /* "החזר" / "חזור למשחק": the words underlined, the arrow beside them not */
 .pp-ci-return,.pp-self-return{display:inline-flex;align-items:center;gap:2px;text-decoration:none!important;}
@@ -11133,9 +11136,19 @@ function setupOneCarousel(car){
   const gid = car.dataset.ppCar;
   const track = car.querySelector("[data-pp-car-track]");
   const items = [...track.querySelectorAll(".pp-ci")];
-  // As many to a row as fit (a card at least ~50px wide), never fewer than 4; when all of
+  // As many to a row as fit (a card at least ~58px wide), never fewer than 4; when all of
   // them fit, no arrows or dots. One dot per scroll position.
-  const per = Math.max(4, Math.floor((track.clientWidth + 2) / (car.closest(".player-screen-scroll") ? 36 : 52)));
+  let per = Math.max(4, Math.floor((track.clientWidth + 2) / 60));
+  if (car.closest(".player-screen-scroll")) {
+    // Player screen: the usual size while everyone fits; with more players the cards (and the
+    // avatars / text in them) shrink to keep them in one row, down to 6 to a row - beyond
+    // that the rest scroll.
+    per = Math.max(per, Math.min(items.length, 6));
+    const av = Math.min(46, Math.round(track.clientWidth / per * 0.7)), r = av / 46;
+    car.style.setProperty("--pp-av", av + "px");
+    car.style.setProperty("--pp-fs", Math.max(12, Math.round(15 * r)) + "px");
+    car.style.setProperty("--pp-fs2", Math.max(11, Math.round(14 * r)) + "px");
+  }
   car.style.setProperty("--pp-per", per);
   const fits = items.length <= per;
   car.classList.toggle("many", !fits);
