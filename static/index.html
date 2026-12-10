@@ -8721,6 +8721,9 @@ function isSeatedInGame(g){
 // "סיים את הערב" ticked (and no amount yet): the end-of-night screen - its own page, no menu
 // and no tabs, left only by unticking or by "אישור" (or once someone else enters the amount).
 // Returns the player it's for, else null.
+// closed-night chip screens put away with "סגור מסך" (`gameId:playerId`): that player stays selected on
+// the player screen; ticking "סיים את הערב" for them brings the screen back.
+const lsClosedScreens = new Set();
 function leaveScreenPid(){
   if (nav.screen !== "table" || tableSubView !== "player") return null;
   const g = getGame(nav.gameId);
@@ -8729,7 +8732,7 @@ function leaveScreenPid(){
   const pid = (playerViewTarget && playerViewTarget !== "__tools__" && g.players.some(pl => pl.id === playerViewTarget) && canActForOthers(g)) ? playerViewTarget : mine;
   if (!pid || pid in (g.cashouts || {}) || !(g.seats || []).includes(pid) || !canEndNightFor(g, pid)) return null;
   // a closed night ("ערב סגור") ticks the box for everyone still at the table
-  return (leaveArmed[g.id + ":" + pid] || g.closed) ? pid : null;
+  return (leaveArmed[g.id + ":" + pid] || (g.closed && !lsClosedScreens.has(g.id + ":" + pid))) ? pid : null;
 }
 // A closed night: tonight's treasurer (or, with none, a table admin) steps between everyone
 // still at the table on the end-of-night screen. The players still in, in seat order.
@@ -8906,8 +8909,27 @@ function scrollKey(el){
   for (let e = el, i = 0; e && e.id !== "app" && i < 6; e = e.parentElement, i++) out.push(part(e));
   return out.join("<");
 }
+// Whose screen I'm acting on (playerViewTarget) survives the page being reloaded - coming back
+// from a payment app ("למי להעביר?" opens Bit / Paybox) can restart the page, and the player
+// being paid for must still be the one on screen. Kept per game for the browser session.
+let pvtRestored = false;
+function syncPlayerViewTarget(){
+  try {
+    if (!pvtRestored) {
+      pvtRestored = true;
+      const saved = sessionStorage.getItem("poker-view-target") || "";
+      const i = saved.indexOf(":"), gid = saved.slice(0, i), pid = saved.slice(i + 1);
+      if (!playerViewTarget && gid && nav.screen === "table" && nav.gameId === gid) {
+        const g = getGame(gid);
+        if (g && (g.players || []).some(pl => pl.id === pid)) playerViewTarget = pid;
+      }
+    }
+    sessionStorage.setItem("poker-view-target", playerViewTarget && nav.screen === "table" ? nav.gameId + ":" + playerViewTarget : "");
+  } catch(e) {}
+}
 function render(){
   if (!appReady) return;
+  syncPlayerViewTarget();
   // The night was closed (by someone else) while transfers were ticked but not confirmed:
   // save them rather than lose them.
   if (nav.screen === "table" && nav.gameId) {
@@ -14953,7 +14975,7 @@ function attachHandlers(){
   app.querySelectorAll("#lv-amount, #lv-chips, [data-lv-type]").forEach(i => hintReplace(i));
   // the end-of-night screen's tiles follow the amount as it's typed / counted
   app.querySelectorAll("[data-ls-reopen]").forEach(el => el.onclick = () => setNightClosed(el.dataset.lsReopen, false));
-  app.querySelectorAll("[data-ls-close]").forEach(el => el.onclick = () => { playerViewTarget = null; lsLastField = null; render(); });
+  app.querySelectorAll("[data-ls-close]").forEach(el => el.onclick = () => { const k = nav.gameId + ":" + leaveScreenPid(); lsClosedScreens.add(k); lsLastField = null; render(); });
   app.querySelectorAll("[data-ls-go]").forEach(el => el.onclick = () => {
     const g = getGame(nav.gameId), to = el.dataset.lsGo;
     playerViewTarget = to === (myIdentity.myPlayers || {})[g.communityId] ? null : to;
