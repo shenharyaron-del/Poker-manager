@@ -1372,6 +1372,8 @@ html.theme-light.theme-sand .pp-ci-amt,html.theme-light.theme-sand .pp-ci-out{co
 .pp-car-top.three .pp-me-av{width:56px;height:56px;}
 .pp-car-top.three .pp-me-card .pp-me-name{font-size:17px;}
 .pp-car-top.three .pp-me-card .pp-total{font-size:26px;}
+.pp-car-top.three .pp-me-card .pp-self-return{font-size:13px;margin:2px 0 0;gap:1px;max-width:100%;}
+.pp-car-top.three .pp-me-card .pp-self-return svg{width:14px;height:14px;}
 /* the center player: a square photo and a gold frame round photo + name, like the picked one but with no fill;
    the yellow fill only when it IS the picked one (.sel) */
 .pp-car .pp-car-top.three .pp-car-top-mid .pp-me-card{background:transparent!important;border:1.5px solid var(--gold)!important;border-radius:14px;box-shadow:none!important;}
@@ -10455,7 +10457,7 @@ function renderPlayerScreen(gameId){
       // I've left the table myself: my card stays, faded like the tiles of the others who left
       // ("הסתר שיצאו" doesn't hide it), and can't be picked - the strip's "חזרה אליי" still
       // leads back to my screen
-      if (mineOut) return `<div class="pp-me-card out" dir="rtl">${meAv(myPlayerId)}<span class="pp-me-txt"><span class="pp-me-name"><bdi>${esc(me.name)}</bdi></span></span></div>`;
+      if (mineOut) return `<button type="button" class="pp-me-card out" data-pp-back-me dir="rtl" title="מעבר למסך שלי">${meAv(myPlayerId)}<span class="pp-me-txt"><span class="pp-me-name"><bdi>${esc(me.name)}</bdi></span></span></button>`;
       return `<button type="button" class="pp-me-card" data-pp-back-me dir="rtl" title="חזרה למסך שלי">${meAv(myPlayerId)}<span class="pp-me-txt"><span class="pp-me-name"><bdi>${esc(me.name)}</bdi></span>${mineOut ? "" : `<span class="pp-total" data-player-total>₪${myTotal}</span>`}</span></button>`;
     }
     return `<div class="pp-me-card${canActForOthers(g) && !notStarted ? " sel" : ""}" dir="rtl">${meAv(pid)}<span class="pp-me-txt"><span class="pp-me-name"${font ? ` style="font-size:${Math.min(font + 3, 23)}px;"` : ''}><bdi>${esc(nm)}</bdi>${cashedOut && !selfReturn ? ' · יצא' : ''}</span>${cashedOut ? (selfReturn ? `<button type="button" class="pp-self-return" data-self-return="${pid}">${RETURN_ICON}<span class="ret-txt">חזור למשחק</span></button>`
