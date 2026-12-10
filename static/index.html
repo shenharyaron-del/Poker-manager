@@ -1384,6 +1384,10 @@ html.theme-light.theme-sand .pp-ci-amt,html.theme-light.theme-sand .pp-ci-out{co
 /* selected player: slightly bigger avatar growing upward; name/amount stay on the same line as the others */
 .pp-car .pp-ci.on{padding-top:14px!important;margin-top:-8px!important;align-self:auto!important}.pp-car .pp-ci.on .pp-ci-av{transform:scale(1.17)!important;transform-origin:50% 100%}.pp-car .pp-ci.on .pp-ci-name,.pp-car .pp-ci.on .pp-ci-amt,.pp-car .pp-ci.on .pp-ci-out,.pp-car .pp-ci.on .pp-ci-return{transform:none!important}.pp-car .pp-ci.on .pp-ci-name{margin-top:2px!important}
 .pp-ci.out .pp-ci-av{filter:grayscale(1);opacity:.55;}
+/* a player who left: the name goes grey too - dark enough on the light / yellow cards, light on the dark theme */
+.pp-ci.out .pp-ci-name,html.theme-light .pp-ci.out .pp-ci-name,html:not(.theme-light) .pp-car:not(.names-only) .pp-ci.out .pp-ci-name,html:not(.theme-light) .pp-ci.out.on .pp-ci-name,html.theme-light .pp-ci.out.on .pp-ci-name{color:#6b7280!important;}
+html:not(.theme-light) .pp-ci.out .pp-ci-name,html:not(.theme-light) .pp-car:not(.names-only) .pp-ci.out .pp-ci-name{color:#a3a9b3!important;}
+html:not(.theme-light) .pp-car:not(.names-only) .pp-ci.out.on .pp-ci-name{color:#5f6672!important;}
 .pp-ci-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:800;line-height:1.2;margin-top:2px;}
 .pp-ci.on .pp-ci-name{color:var(--gold);}
 .pp-ci-amt{font-size:14px;font-weight:600;color:var(--muted);}
