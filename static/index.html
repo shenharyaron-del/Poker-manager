@@ -1566,7 +1566,7 @@ html.theme-light.theme-sand .pp-me-card{border-color:rgba(110,65,25,.65);}
 .pp-me-card .pp-self-return{margin:4px 0 2px;}
 /* my picture beside my name and total */
 .pp-me-card{flex-direction:row;gap:14px;padding:10px 18px 10px 14px;}
-.pp-me-av{width:64px;height:64px;border-radius:12px;flex-shrink:0;background-size:cover;background-position:center;box-shadow:0 2px 6px rgba(0,0,0,.4);}
+.pp-me-av{position:relative;width:64px;height:64px;border-radius:12px;flex-shrink:0;background-size:cover;background-position:center;box-shadow:0 2px 6px rgba(0,0,0,.4);}
 .pp-me-txt{display:flex;flex-direction:column;align-items:center;min-width:0;max-width:100%;}
 /* גיזבר הערב: the strip over the players carousel */
 .tr-strip{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:9px 14px;border-radius:12px;border:1px solid var(--frame-c,var(--gold));
@@ -1635,7 +1635,7 @@ html.theme-light .pick-view-back{color:#9a5f12;}
 .tm-switch button{flex:1;padding:9px 0;font:inherit;font-size:17px;font-weight:800;background:transparent;border:none;color:var(--text);cursor:pointer;}
 .pp-ci-av{position:relative;}
 .pp-ci-rb::before{content:"+";}
-.pp-ci-rb{position:absolute;top:-2px;inset-inline-end:-4px;min-width:20px;height:20px;border-radius:10px;padding:0 4px;box-sizing:border-box;background:#b9892f;color:#fff;font:800 12px/20px sans-serif;text-align:center;direction:ltr;unicode-bidi:isolate;box-shadow:0 0 0 2px #fff;pointer-events:none;}
+.pp-ci-rb{position:absolute;top:-9px;inset-inline-end:-11px;min-width:20px;height:20px;border-radius:10px;padding:0 4px;box-sizing:border-box;background:#b9892f;color:#fff;font:800 12px/20px sans-serif;text-align:center;direction:ltr;unicode-bidi:isolate;box-shadow:0 0 0 2px #fff;pointer-events:none;}
 .tm-switch button.off{opacity:.55;}
 .tm-switch .tm-cb{width:18px;height:18px;margin:0 0 0 6px;vertical-align:-3px;accent-color:#2f7a3a;cursor:pointer;}
 .tm-switch button.on{background:linear-gradient(180deg,#fde68a 0%,#f2c14e 45%,#c8922a 100%);color:#2a1d05;cursor:default;}
@@ -10504,7 +10504,8 @@ function renderPlayerScreen(gameId){
     const meAv = id => {
       const rp = (c.roster || []).find(r => r.id === id);
       const photo = rp && getPlayerPhoto(rp);
-      return `<span class="pp-me-av" style="${photo ? `background-image:url('${photo}');` : `background:url('/static/logo-watermark.png') center/112% no-repeat,linear-gradient(135deg,#46566f,#14213a);`}"></span>`;
+      const nb = (g.buyins || []).filter(bi => bi.playerId === id).length;
+      return `<span class="pp-me-av" style="${photo ? `background-image:url('${photo}');` : `background:url('/static/logo-watermark.png') center/112% no-repeat,linear-gradient(135deg,#46566f,#14213a);`}">${nb > 1 ? `<span class="pp-ci-rb" title="${nb - 1} ריביי">${nb - 1}</span>` : ""}</span>`;
     };
     if (viewingOther && me && !soloPick) {
       // framed with "הקש לחזור אליך" on its border, so it's clear how to get back
