@@ -10591,7 +10591,7 @@ function renderPlayerScreen(gameId){
       </div>
       <fieldset class="leave-frame lv-frame lv-frame-top">${leaveHtml}</fieldset>
       ${g.closed
-        ? `<p class="ls-hint">הערב נסגר - הזינו את סכום הז'יטונים ולחצו "אישור"</p>${isTableAdmin(g, c) && (g.seats || []).filter(s => s && !(s in (g.cashouts || {}))).length > 1 ? `<div style="text-align:center;margin-top:2px"><button type="button" class="lb-cancel ls-reopen" data-ls-reopen="${g.id}">ביטול סגירת הערב</button></div>` : ""}`
+        ? `<p class="ls-hint">הערב נסגר - הזינו את סכום הז'יטונים ולחצו "אישור"</p>${pid !== (myIdentity.myPlayers || {})[g.communityId] ? `<div style="text-align:center;margin-top:2px"><button type="button" class="lb-cancel" data-ls-close>סגור מסך</button></div>` : ""}${isTableAdmin(g, c) && (g.seats || []).filter(s => s && !(s in (g.cashouts || {}))).length > 1 ? `<div style="text-align:center;margin-top:2px"><button type="button" class="lb-cancel ls-reopen" data-ls-reopen="${g.id}">ביטול סגירת הערב</button></div>` : ""}`
         : `<p class="ls-hint">כדי לצאת מהמסך: לחצו "אישור", או בטלו את הסימון של סיום הערב</p>`}
     </div>`;
   }
@@ -14953,6 +14953,7 @@ function attachHandlers(){
   app.querySelectorAll("#lv-amount, #lv-chips, [data-lv-type]").forEach(i => hintReplace(i));
   // the end-of-night screen's tiles follow the amount as it's typed / counted
   app.querySelectorAll("[data-ls-reopen]").forEach(el => el.onclick = () => setNightClosed(el.dataset.lsReopen, false));
+  app.querySelectorAll("[data-ls-close]").forEach(el => el.onclick = () => { playerViewTarget = null; lsLastField = null; render(); });
   app.querySelectorAll("[data-ls-go]").forEach(el => el.onclick = () => {
     const g = getGame(nav.gameId), to = el.dataset.lsGo;
     playerViewTarget = to === (myIdentity.myPlayers || {})[g.communityId] ? null : to;
@@ -15215,7 +15216,8 @@ function attachHandlers(){
     delete leaveArmed[key]; delete leaveAmountDraft[key]; delete leaveChipsDraft[key]; delete leaveTypeCounts[key];
     // a closed night, the treasurer going round the table: on to the next one still in
     const gNow = getGame(gameId), before = (gNow.seats || []).filter(Boolean), rest = lsNavList(gNow);
-    if (rest.length) {
+    // (my own amount: back to my own screen, as when only I'm done - not on to the others)
+    if (rest.length && pid !== (myIdentity.myPlayers || {})[gNow.communityId]) {
       const from = before.indexOf(pid), next = before.slice(from + 1).concat(before.slice(0, from)).find(s => rest.includes(s));
       if (next) { playerViewTarget = next === (myIdentity.myPlayers || {})[gNow.communityId] ? null : next; lsLastField = null; render(); return; }
     }
