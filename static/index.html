@@ -1372,6 +1372,13 @@ html.theme-light.theme-sand .pp-ci-amt,html.theme-light.theme-sand .pp-ci-out{co
 .pp-car-top.three .pp-me-av{width:56px;height:56px;}
 .pp-car-top.three .pp-me-card .pp-me-name{font-size:17px;}
 .pp-car-top.three .pp-me-card .pp-total{font-size:26px;}
+/* the center player: a square photo and a gold frame round photo + name, like the picked one but with no fill;
+   the yellow fill only when it IS the picked one (.sel) */
+.pp-car .pp-car-top.three .pp-car-top-mid .pp-me-card{background:transparent!important;border:1.5px solid var(--gold)!important;border-radius:14px;box-shadow:none!important;}
+html.theme-light .pp-car .pp-car-top.three .pp-car-top-mid .pp-me-card{border-color:#a9753a!important;}
+.pp-car .pp-car-top.three .pp-me-av{border-radius:10px;}
+.pp-car .pp-car-top.three .pp-car-top-mid .pp-me-card.sel{background:#fff3cf!important;border-color:var(--gold)!important;box-shadow:0 0 12px rgba(212,175,55,.25)!important;}
+html:not(.theme-light) .pp-car .pp-car-top.three .pp-car-top-mid .pp-me-card.sel{background:rgba(201,162,74,.16)!important;}
 .pp-ci{flex:0 0 calc((100% - (var(--pp-per,4) - 1) * 2px) / var(--pp-per,4));scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 7px;border-radius:14px;border:1.5px solid transparent;background:transparent;color:var(--text);font-family:inherit;cursor:pointer;min-width:0;}
 .pp-ci.on{border-color:var(--gold);background:rgba(212,175,55,.14);box-shadow:0 0 12px rgba(212,175,55,.25);}
 .pp-ci-av{width:46px;height:46px;border-radius:50%;background-size:cover;background-position:center;border:2.5px solid #2f9e7a;box-shadow:0 2px 6px rgba(0,0,0,.35);flex-shrink:0;}
