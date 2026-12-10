@@ -12669,7 +12669,7 @@ function renderModal(m){
         g && club && isSuperAdmin() && isGameSettled(g) && (club.settlementDefault || "direct") === "direct" && tile('data-game-menu-go="freetransfer"', "💸", "רישום העברה בסכום חופשי"),
         // taking someone off the table (sat down by mistake) - only from here
         g && club && !g.closed && g.gameType !== "tournament" && (isTableAdmin(g, club) || iAmTreasurer(g))
-          && (g.seats || []).some(s => s && !(s in (g.cashouts || {}))) && tile('data-game-menu-go="removeplayer"', "🚪", "הוצאת שחקן"),
+          && (g.seats || []).some(s => s && !(s in (g.cashouts || {}))) && tile('data-game-menu-go="removeplayer"', '<img class="menu-tr-ic" src="/static/red-card.webp" alt="" draggable="false">', "הוצאת שחקן"),
         g && club && g.gameType === "tournament" && !g.closed && !(g.tournamentState && g.tournamentState.startedAt) && (isTableAdmin(g, club) || isSuperAdmin()) && tile(`data-open-game-tour="${g.id}"`, "🏆", "הגדרות טורניר"),
       ]],
       ["המועדון", [
