@@ -1202,8 +1202,10 @@ html.theme-light .tp-row{border-color:var(--card-b)!important;}
 .pf-head,.pf-row{display:grid!important;grid-template-columns:24px 32px minmax(0,1fr) 54px 54px 50px;gap:2px 4px;align-items:center;}
 .pf-head{font-size:13px;color:var(--muted);padding:0 12px;margin:4px 0;} .pf-head span:nth-child(n+4){text-align:center;}
 /* the three-chips icon: coloured when the player counted their chips by type, grey otherwise; opens that count */
-.cc-ico{background:none;border:none;padding:0;margin:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;vertical-align:middle;flex-shrink:0;}
+.cc-ico{background:none;border:none;padding:0;margin:0 0 0 6px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;vertical-align:middle;flex-shrink:0;}
 .cc-ico svg{width:30px;height:22px;display:block;}
+.cc-ico.ver{position:relative}
+.cc-ico.ver::after{content:"✓";position:absolute;inset-inline-end:-4px;bottom:-3px;width:15px;height:15px;border-radius:50%;background:#16a34a;color:#fff;font-size:11px;font-weight:900;line-height:15px;text-align:center;box-shadow:0 0 0 1.5px #fff}
 .cc-ico.off svg{filter:grayscale(1);opacity:.55;}
 .cc-line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;font-size:17px;}
 .cc-status{text-align:center;font-weight:800;font-size:17px;margin:8px 0 4px;min-height:24px;}
@@ -10018,10 +10020,11 @@ let playerViewTarget = null;
 // across the periodic re-render.
 // Three chips in different colours: this player's chips were counted by type (a count is saved
 // for their cash-out); grey when they weren't. A tap opens that count (see the "chipCount" window).
+const CC_OK = "_ok";   // marker kept inside chipCounts: the count was checked and approved
 const CHIPS_ICON_SVG = `<svg viewBox="0 0 30 22" aria-hidden="true"><g stroke="#fff" stroke-width="1.2"><circle cx="9" cy="13" r="7.4" fill="#d62839"/><circle cx="21" cy="13" r="7.4" fill="#2563eb"/><circle cx="15" cy="8.5" r="7.4" fill="#16a34a"/></g><g fill="none" stroke="#fff" stroke-width="1.1" stroke-dasharray="2 2.2" opacity=".85"><circle cx="9" cy="13" r="4.4"/><circle cx="21" cy="13" r="4.4"/><circle cx="15" cy="8.5" r="4.4"/></g></svg>`;
 function chipsIconHtml(g, pid){
-  const co = (g.cashouts || {})[pid], counted = !!(co && co.chipCounts && Object.keys(co.chipCounts).length);
-  return `<button type="button" class="cc-ico${counted ? "" : " off"}" data-cc-open="${esc(pid)}" data-cc-game="${esc(g.id)}" title="${counted ? "ספירת ז'יטונים" : "לא נספר לפי ז'יטונים - הקלדה לבדיקה"}" aria-label="ספירת ז'יטונים">${CHIPS_ICON_SVG}</button>`;
+  const co = (g.cashouts || {})[pid], counted = !!(co && co.chipCounts && Object.keys(co.chipCounts).some(k => k !== CC_OK)), verified = !!(co && co.chipCounts && co.chipCounts[CC_OK]);
+  return `<button type="button" class="cc-ico${counted || verified ? "" : " off"}${verified ? " ver" : ""}" data-cc-open="${esc(pid)}" data-cc-game="${esc(g.id)}" title="${counted ? "ספירת ז'יטונים" : "לא נספר לפי ז'יטונים - הקלדה לבדיקה"}" aria-label="ספירת ז'יטונים">${CHIPS_ICON_SVG}</button>`;
 }
 // Counts by chip type worth keeping: whole counts of the club's own chips that add up to the
 // amount being saved (if the amount was typed over them, they no longer describe it).
@@ -10178,7 +10181,7 @@ function renderPlayerScreen(gameId){
       ${viewingOther && p ? `<div class="co-who"><bdi>${esc(p.name)}</bdi></div>` : ""}
       <div class="co-lines">
         <div>קניה: ${Math.round(buyinTotal)} שח${canFixBuyins(g, pid) ? `<button type="button" class="co-edit-pen" data-fix-buyins="${pid}" title="תיקון סכום הקנייה" aria-label="תיקון סכום הקנייה">✎</button>` : ""}</div>
-        ${editing ? "" : `<div>ז'יטונים בסוף הערב: ${Math.round(finalChipsForInfo)} שח${finalChipsForInfo > 0 ? " " + chipsIconHtml(g, pid) : ""}${canEndNightFor(g, pid) && !gameLocked(g) ? ` <button type="button" class="co-edit-pen" data-co-edit="${pid}" title="עדכון סכום היציאה" aria-label="עדכון סכום היציאה">✎</button>` : ""}</div>`}
+        ${editing ? "" : `<div>${finalChipsForInfo > 0 ? chipsIconHtml(g, pid) + " " : ""}ז'יטונים בסוף הערב: ${Math.round(finalChipsForInfo)} שח${canEndNightFor(g, pid) && !gameLocked(g) ? ` <button type="button" class="co-edit-pen" data-co-edit="${pid}" title="עדכון סכום היציאה" aria-label="עדכון סכום היציאה">✎</button>` : ""}</div>`}
       </div>
       ${editing ? editFrame + shownProfitLine : shownProfitLine}
     `;
@@ -12669,6 +12672,7 @@ function renderModal(m){
       </div>
       <div class="cc-line"><span>הספירה</span><b id="cc-sum">₪${sum}</b></div>
       <div class="cc-status" id="cc-status" data-recorded="${recorded}"></div>
+      ${editable ? `<button type="button" class="btn btn-primary btn-block" id="cc-approve" style="margin-top:8px;">${stored[CC_OK] ? "✓ הספירה אושרה" : "✓ אישור הספירה"}</button>` : ""}
       ${editable ? `<button type="button" class="btn btn-blue btn-block" id="cc-update" data-cc-update="${esc(pid)}" style="display:none;"></button>` : `<p class="lb-note" style="text-align:center;">אפשר רק לצפות בספירה.</p>`}`;
   } else if (m.type === "potFix") {
     title = "סידור קופה";
@@ -15015,6 +15019,12 @@ function attachHandlers(){
     const gameId = modal.gameId, pid = modal.playerId;
     const inputs = [...app.querySelectorAll("[data-cc-type]")];
     const readCounts = () => { const o = {}; inputs.forEach(i => { const n = parseInt(i.value, 10); if (n > 0) o[i.dataset.ccType] = n; }); return o; };
+    const saveCounts = async (counts) => {
+      const g = getGame(gameId), co = (g.cashouts || {})[pid]; if (!co) return;
+      const ts = co.ts;
+      if (USE_RELATIONAL_API) { await v2SetCashout(gameId, pid, co.amount, co.arrangedWith || [], undefined, Object.keys(counts).length ? counts : null); const cur = getGame(gameId).cashouts[pid]; if (cur) cur.ts = ts; }
+      else await mutateAndSave(() => { const fg = getGame(gameId); const cur = fg.cashouts[pid]; if (cur) { if (Object.keys(counts).length) cur.chipCounts = counts; else delete cur.chipCounts; } });
+    };
     const sumOf = () => Math.round(inputs.reduce((t, i) => t + (parseInt(i.value, 10) || 0) * (parseFloat(i.dataset.ccTypeValue) || 0), 0) * 100) / 100;
     const updBtn = document.getElementById("cc-update");
     const refresh = () => {
@@ -15039,7 +15049,7 @@ function attachHandlers(){
     // typing keeps the count (not the amount) - saved when the field is left
     inputs.forEach(i => { i.oninput = refresh; i.onchange = async () => {
       const g = getGame(gameId), co = (g.cashouts || {})[pid]; if (!co) return;
-      const counts = readCounts(), had = co.chipCounts || {};
+      const counts = readCounts(), had = {...(co.chipCounts || {})}; delete had[CC_OK];
       if (JSON.stringify(Object.entries(counts).sort()) === JSON.stringify(Object.entries(had).sort())) return;
       try {
         const ts = co.ts;
@@ -15047,11 +15057,19 @@ function attachHandlers(){
         else await mutateAndSave(() => { const fg = getGame(gameId); const cur = fg.cashouts[pid]; if (cur) { if (Object.keys(counts).length) cur.chipCounts = counts; else delete cur.chipCounts; } });
       } catch(e) { showAlert(e && e.status === 423 ? "הערב נעול - צריך לפתוח אותו לעריכה קודם." : "שמירת הספירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); }
     }; });
+    const apprBtn = document.getElementById("cc-approve");
+    if (apprBtn) apprBtn.onclick = async () => {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      apprBtn.disabled = true;
+      try { await saveCounts({...readCounts(), [CC_OK]: 1}); }
+      catch(e) { showAlert(e && e.status === 423 ? "הערב נעול - צריך לפתוח אותו לעריכה קודם." : "האישור נכשל - בדקו את החיבור לאינטרנט ונסו שוב."); apprBtn.disabled = false; return; }
+      closeModal();
+    };
     if (updBtn) updBtn.onclick = async () => {
       const g = getGame(gameId), co = (g.cashouts || {})[pid]; if (!co) return;
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       const amount = sumOf(), typed = {}; inputs.forEach(i => { typed[i.dataset.ccType] = i.value; });
-      const counts = chipCountsFor(getCommunity(g.communityId), typed, amount);
+      const counts0 = chipCountsFor(getCommunity(g.communityId), typed, amount), counts = counts0 ? {...counts0, [CC_OK]: 1} : null;
       const nm = (g.players.find(pl => pl.id === pid) || {}).name || "";
       if (!await showConfirm(`לעדכן את הסכום של ${nm} מ-₪${Math.round(co.amount * 100) / 100} ל-₪${amount}?`, {okLabel: "עדכן", cancelLabel: "ביטול"})) return;
       updBtn.disabled = true; showButtonLoading(updBtn);
