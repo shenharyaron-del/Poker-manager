@@ -4705,7 +4705,7 @@ let playerListMode = (() => { try { const m = localStorage.getItem("poker-player
 // frame line show the other modes (one tap to each).
 function effPlayerMode(n){ return playerListMode === "arch" && n < 6 ? "carousel" : playerListMode; }
 // the modes to offer as buttons: every one but the current (all three only with more than 6 players)
-function otherPlayerModes(n){ const cur = effPlayerMode(n); return ["solo", "carousel"].concat(n >= 6 ? ["arch"] : []).filter(m => m !== cur); }
+function otherPlayerModes(n, noSolo){ let cur = effPlayerMode(n); if (noSolo && cur === "solo") cur = "carousel"; return (noSolo ? ["carousel"] : ["solo", "carousel"]).concat(n >= 6 ? ["arch"] : []).filter(m => m !== cur); }
 const PLAYER_MODE_ICONS = {
   solo: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>`,
   carousel: `<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M6.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><circle cx="4.5" cy="10" r="2.2"/><circle cx="19.5" cy="10" r="2.2"/><path d="M1 19c0-2.3 1.4-3.8 3.5-3.8M23 19c0-2.3-1.4-3.8-3.5-3.8"/></svg>`,
@@ -10457,6 +10457,7 @@ function renderPlayerScreen(gameId){
       })()
     : cashedOut ? ""   // I've left: nothing is recorded from here
     : `<div class="act-strip"><span><i class="act-ic">!</i><em>${armed ? "היציאה תירשם <b>עליי</b>" : "ריביי / יציאה יירשמו <b>עליי</b>"}</em></span></div>`;
+  const modeBtns = ((notStarted || canActForOthers(g)) && othersTonight.length > 0) ? otherPlayerModes(othersTonight.length, notStarted) : [];
   const carouselHtml = soloPick ? "" : (() => {
     const totals = {};
     (g.buyins || []).forEach(b => { totals[b.playerId] = (totals[b.playerId] || 0) + (b.amount || 0); });
@@ -10527,8 +10528,8 @@ function renderPlayerScreen(gameId){
         })()}
         ${(notStarted && !cashedOut && canStartGame) ? `<button type="button" class="btn btn-primary btn-block gs-start${(g.seats || []).filter(Boolean).length >= 4 ? " cta-glow" : ""}" data-start-game="${g.id}">${icon('check')} תחילת משחק</button>` : ""}
         ${actStrip}
-        <div class="pp-mode-wrap${carouselHtml ? " has-car" : ""}${(canActForOthers(g) && !notStarted && othersTonight.length > 0) ? " has-btn" + (othersTonight.length >= 6 ? " has-btn2" : "") : ""}">
-        ${(canActForOthers(g) && !notStarted && othersTonight.length > 0) ? otherPlayerModes(othersTonight.length).map(m => `<button type="button" class="pp-mode-btn" data-toggle-player-mode="${m}" title="${PLAYER_MODE_TITLES[m]}" aria-label="${PLAYER_MODE_TITLES[m]}">${PLAYER_MODE_ICONS[m]}</button>`).join("") : ""}
+        <div class="pp-mode-wrap${carouselHtml ? " has-car" : ""}${modeBtns.length ? " has-btn" + (modeBtns.length > 1 ? " has-btn2" : "") : ""}">
+        ${modeBtns.map(m => `<button type="button" class="pp-mode-btn" data-toggle-player-mode="${m}" title="${PLAYER_MODE_TITLES[m]}" aria-label="${PLAYER_MODE_TITLES[m]}">${PLAYER_MODE_ICONS[m]}</button>`).join("")}
         ${carouselHtml}
         ${carouselHtml ? "" : nameHtml}
         ${soloPick ? `<button type="button" class="pp-pick-other" data-pick-view-open>בחר שחקן אחר ›</button>` : ""}
@@ -14560,7 +14561,8 @@ function attachHandlers(){
     const n = g.players.filter(pl => pl.id !== my && ((g.seats || []).includes(pl.id) || pl.id in (g.cashouts || {}))).length;
     playerListMode = ["solo", "carousel", "arch"].includes(el.dataset.togglePlayerMode) ? el.dataset.togglePlayerMode : "carousel";
     try { localStorage.setItem("poker-player-mode", playerListMode); } catch(e) {}
-    playerViewTarget = null; modal = null; render();
+    // the picked player stays; the carousel forgets its scroll so it brings them into view
+    delete ppCarScroll["player:" + g.id]; modal = null; render();
   });
   app.querySelectorAll("[data-pick-view-open]").forEach(el => el.onclick = () => openModal({type: "pickViewPlayer", gameId: nav.gameId}));
   app.querySelectorAll("[data-pick-view]").forEach(el => el.onclick = () => { playerViewTarget = el.dataset.pickView; modal = null; render(); });
