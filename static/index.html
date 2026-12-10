@@ -3188,6 +3188,7 @@ async function saveState(baseHash){
       });
       logSync("save: POST done");
       if (res.status === 409) return "conflict";
+      if (!res.ok) { logSync("save: POST rejected " + res.status); return "error"; }
       // Cache the hash of what we just saved so the next mutateAndSave call can build
       // on it directly instead of needing a fresh GET first (see mutateAndSave).
       try { const body = await res.json(); if (body && body.hash) lastStateHash = body.hash; } catch(e) { /* fine - next save just re-syncs if needed */ }
@@ -5588,7 +5589,18 @@ function attachBitLinkHandlers(onSaved){
     setGlobalPlayer(myIdentity.id, link ? {bitLink: link, noBit: false} : {bitLink: null});
     bitLinkEditing = false;
     if (link && onSaved) onSaved(); else render();
-    try { await saveState(); } catch(e) { showAlert("שמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); }
+    // The server drops a change it doesn't accept without saying so, so after saving read it back:
+    // the Bit link must really be there (or really gone) for everyone else to see it.
+    const failMsg = "שמירת קישור הביט נכשלה - הקישור לא נשמר בשרת. בדקו את החיבור ונסו שוב.";
+    try {
+      const r = await saveState();
+      if (r === "error") { showAlert(failMsg); return; }
+      const res = await fetch("/api/state", {cache: "no-store"});
+      if (res.ok) {
+        const fresh = await res.json(), saved = ((fresh.globalPlayers || {})[myIdentity.id] || {}).bitLink || null;
+        if ((saved || null) !== (link || null)) showAlert(failMsg);
+      }
+    } catch(e) { showAlert(failMsg); }
   };
   // 📋 הדבקת הקישור: reads what Bit copied (a long press on the QR). Where the browser won't
   // let the page read the clipboard, a field opens to paste into by hand.
