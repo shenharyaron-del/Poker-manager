@@ -1199,11 +1199,18 @@ html.theme-light .tp-row{border-color:var(--card-b)!important;}
 .pay-pair{display:flex;gap:8px;margin:8px auto 0;width:260px;max-width:100%;}
 .co-act{margin:12px auto 0;display:flex;align-items:center;justify-content:center;gap:6px;width:210px;max-width:80%;padding:10px 14px;font-size:14px;}
 /* the pot-fix window's player table: name / bought / took out / profit, the buy-ins under the name */
-.pf-head,.pf-row{display:grid!important;grid-template-columns:24px minmax(0,1fr) 54px 54px 50px;gap:2px 4px;align-items:center;}
-.pf-head{font-size:13px;color:var(--muted);padding:0 12px;margin:4px 0;} .pf-head span:nth-child(n+3){text-align:center;}
+.pf-head,.pf-row{display:grid!important;grid-template-columns:24px 32px minmax(0,1fr) 54px 54px 50px;gap:2px 4px;align-items:center;}
+.pf-head{font-size:13px;color:var(--muted);padding:0 12px;margin:4px 0;} .pf-head span:nth-child(n+4){text-align:center;}
+/* the three-chips icon: coloured when the player counted their chips by type, grey otherwise; opens that count */
+.cc-ico{background:none;border:none;padding:0;margin:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;vertical-align:middle;flex-shrink:0;}
+.cc-ico svg{width:30px;height:22px;display:block;}
+.cc-ico.off svg{filter:grayscale(1);opacity:.55;}
+.cc-line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;font-size:17px;}
+.cc-status{text-align:center;font-weight:800;font-size:17px;margin:8px 0 4px;min-height:24px;}
+.cc-status.ok{color:#15803d;} .cc-status.bad{color:#be123c;}
 .pf-row{cursor:pointer;} .pf-name{font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .pf-num{text-align:center;font-size:15px;}
-.pf-sub{grid-column:2 / -1;font-size:13px;color:var(--muted);line-height:1.5;} .pf-buy{white-space:nowrap;}
+.pf-sub{grid-column:3 / -1;font-size:13px;color:var(--muted);line-height:1.5;} .pf-buy{white-space:nowrap;}
 .pf-change{font-size:15px;font-weight:800;} .pf-change.up{color:#4ade80;} .pf-change.down{color:#f87171;}
 html.theme-light .pf-change.up{color:#15803d;} html.theme-light .pf-change.down{color:#b91c1c;}
 .modal .pay-pair{width:auto;margin-top:0;}
@@ -10009,6 +10016,13 @@ let playerViewTarget = null;
 // Per game+player: which rebuy chip is picked (two-step: pick, then confirm), whether the
 // "סיום ערב" box is ticked (unlocks the cash-out controls) and the typed chip count - kept
 // across the periodic re-render.
+// Three chips in different colours: this player's chips were counted by type (a count is saved
+// for their cash-out); grey when they weren't. A tap opens that count (see the "chipCount" window).
+const CHIPS_ICON_SVG = `<svg viewBox="0 0 30 22" aria-hidden="true"><g stroke="#fff" stroke-width="1.2"><circle cx="9" cy="13" r="7.4" fill="#d62839"/><circle cx="21" cy="13" r="7.4" fill="#2563eb"/><circle cx="15" cy="8.5" r="7.4" fill="#16a34a"/></g><g fill="none" stroke="#fff" stroke-width="1.1" stroke-dasharray="2 2.2" opacity=".85"><circle cx="9" cy="13" r="4.4"/><circle cx="21" cy="13" r="4.4"/><circle cx="15" cy="8.5" r="4.4"/></g></svg>`;
+function chipsIconHtml(g, pid){
+  const co = (g.cashouts || {})[pid], counted = !!(co && co.chipCounts && Object.keys(co.chipCounts).length);
+  return `<button type="button" class="cc-ico${counted ? "" : " off"}" data-cc-open="${esc(pid)}" data-cc-game="${esc(g.id)}" title="${counted ? "ספירת ז'יטונים" : "לא נספר לפי ז'יטונים - הקלדה לבדיקה"}" aria-label="ספירת ז'יטונים">${CHIPS_ICON_SVG}</button>`;
+}
 // Counts by chip type worth keeping: whole counts of the club's own chips that add up to the
 // amount being saved (if the amount was typed over them, they no longer describe it).
 function chipCountsFor(c, counts, amount){
@@ -10164,7 +10178,7 @@ function renderPlayerScreen(gameId){
       ${viewingOther && p ? `<div class="co-who"><bdi>${esc(p.name)}</bdi></div>` : ""}
       <div class="co-lines">
         <div>קניה: ${Math.round(buyinTotal)} שח${canFixBuyins(g, pid) ? `<button type="button" class="co-edit-pen" data-fix-buyins="${pid}" title="תיקון סכום הקנייה" aria-label="תיקון סכום הקנייה">✎</button>` : ""}</div>
-        ${editing ? "" : `<div>ז'יטונים בסוף הערב: ${Math.round(finalChipsForInfo)} שח${canEndNightFor(g, pid) && !gameLocked(g) ? ` <button type="button" class="co-edit-pen" data-co-edit="${pid}" title="עדכון סכום היציאה" aria-label="עדכון סכום היציאה">✎</button>` : ""}</div>`}
+        ${editing ? "" : `<div>ז'יטונים בסוף הערב: ${Math.round(finalChipsForInfo)} שח${finalChipsForInfo > 0 ? " " + chipsIconHtml(g, pid) : ""}${canEndNightFor(g, pid) && !gameLocked(g) ? ` <button type="button" class="co-edit-pen" data-co-edit="${pid}" title="עדכון סכום היציאה" aria-label="עדכון סכום היציאה">✎</button>` : ""}</div>`}
       </div>
       ${editing ? editFrame + shownProfitLine : shownProfitLine}
     `;
@@ -10873,7 +10887,7 @@ function renderPotFix(gameId){
         <label class="checkbox-row" style="cursor:pointer;flex:1;margin:0;"><input type="checkbox" data-pot-fix-select="all" ${allSel?'checked':''}><span class="flex1">סמן את כולם</span></label>
         ${groupIds.length ? `<label class="checkbox-row" style="cursor:pointer;flex:1;margin:0;"><input type="checkbox" data-pot-fix-select="group" ${groupSel?'checked':''}><span class="flex1">${taking ? 'סמן מורווחים' : 'סמן מופסדים'}</span></label>` : ""}
       </div>
-      <div class="pf-head"><span></span><span>שחקן</span><span>קנה</span><span>יצא</span><span>רווח</span></div>
+      <div class="pf-head"><span></span><span></span><span>שחקן</span><span>קנה</span><span>יצא</span><span>רווח</span></div>
       ${seatedIds.map(pid => {
         const playerProfit = (liveChips[pid]||0) - (buyinTotals[pid]||0);
         const change = potFix.changes[pid];
@@ -10882,6 +10896,7 @@ function renderPotFix(gameId){
           .map(b => `<span class="pf-buy"><bdi>${b.ts ? fmtTime(b.ts) : ""}</bdi> <bdi>₪${b.amount}</bdi></span>`).join(" · ");
         return `<label class="checkbox-row pf-row">
           <input type="checkbox" data-admin-balance-fix-toggle="${pid}" ${adminBalanceFixSelected[pid]?'checked':''}>
+          ${(g.cashouts || {})[pid] ? chipsIconHtml(g, pid) : "<span></span>"}
           <b class="pf-name" data-pf-short="${esc(tableShortName(g, pid))}"><bdi>${esc(nameOf(pid))}</bdi>${change ? ` <span class="pf-change ${change > 0 ? "up" : "down"}"><bdi dir="ltr">₪${change>0?'+':'-'}${Math.abs(Math.round(change*100)/100)}</bdi></span>` : ''}</b>
           <span class="pf-num">₪${Math.round(buyinTotals[pid]||0)}</span>
           <span class="pf-num">₪${Math.round(liveChips[pid]||0)}</span>
@@ -12631,6 +12646,30 @@ function renderModal(m){
       <p style="color:#6ee7b7;font-size:17px;">לבטל את התשלום של <b>${esc(p.name)}</b> על סך <b>₪${b?b.amount:""}</b>? התשלום יימחק לגמרי מהרישום.</p>
       <button class="btn btn-block" style="background:#be123c;color:#fff;margin-top:8px;" data-confirm-delete-buyin>בטל תשלום</button>
     `;
+  } else if (m.type === "chipCount") {
+    // One player's chips by type: what was counted at the cash-out, or - when they weren't counted
+    // by type - a count typed here just to check. Typing never changes the recorded amount; the
+    // count is kept next to it, and a button updates the amount when the two don't match.
+    const g = getGame(m.gameId), c = getCommunity(g.communityId) || {chipValues: []}, pid = m.playerId;
+    const p = g.players.find(pl => pl.id === pid), co = (g.cashouts || {})[pid];
+    const cvs = c.chipValues || [], many = cvs.length >= 5;
+    const stored = (co && co.chipCounts) || {};
+    const counts = m.counts || stored;
+    const recorded = co ? co.amount || 0 : 0;
+    const editable = !!co && canEndNightFor(g, pid) && !gameLocked(g);
+    const sum = Math.round(cvs.reduce((t, cv) => t + (parseInt(counts[cv.id], 10) || 0) * (parseFloat(cv.value) || 0), 0) * 100) / 100;
+    const line = cv => { const n = parseInt(counts[cv.id], 10) || 0, v = parseFloat(cv.value), tt = Math.round(n * v * 100) / 100; return many ? `×${v}<br>₪${tt}` : `×${v} = ₪${tt}`; };
+    title = `ספירת ז'יטונים — ${esc(p ? p.name : "")}`;
+    body = !cvs.length ? `<div class="empty" style="padding:16px 0;">לא הוגדרו ז'יטונים למועדון.</div>` : `
+      <div class="cc-line"><span>הסכום שנרשם</span><b>₪${Math.round(recorded * 100) / 100}</b></div>
+      <div class="lv-types co-types${many ? " many" : ""}" style="grid-template-columns:repeat(${cvs.length},1fr);">
+        ${cvs.map(cv => cv.image ? `<img src="${esc(cv.image)}" alt="" draggable="false">` : `<span class="lv-type-noimg">₪${esc(String(cv.value))}</span>`).join("")}
+        ${cvs.map(cv => `<input type="number" inputmode="numeric" min="0" placeholder="0" data-cc-type="${cv.id}" data-cc-type-value="${esc(String(cv.value))}" value="${esc(String(counts[cv.id] ?? ""))}" ${editable ? "" : "disabled"}>`).join("")}
+        ${cvs.map(cv => `<div class="lv-type-x" data-cc-type-x="${cv.id}">${line(cv)}</div>`).join("")}
+      </div>
+      <div class="cc-line"><span>הספירה</span><b id="cc-sum">₪${sum}</b></div>
+      <div class="cc-status" id="cc-status" data-recorded="${recorded}"></div>
+      ${editable ? `<button type="button" class="btn btn-blue btn-block" id="cc-update" data-cc-update="${esc(pid)}" style="display:none;"></button>` : `<p class="lb-note" style="text-align:center;">אפשר רק לצפות בספירה.</p>`}`;
   } else if (m.type === "potFix") {
     title = "סידור קופה";
     body = renderPotFix(m.gameId);
@@ -14967,6 +15006,62 @@ function attachHandlers(){
     // the fix left more to pay than was already transferred: the paying window again, for the rest
     maybeOpenDirectPayAfterCashout(gameId, pid, rounded, true);
   });
+  // The three-chips icon: opens that player's count by chip type (back to where it was opened on close).
+  app.querySelectorAll("[data-cc-open]").forEach(el => el.onclick = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    openModal({type: "chipCount", gameId: el.dataset.ccGame || nav.gameId, playerId: el.dataset.ccOpen, back: modal && modal.type === "potFix" ? modal : null});
+  });
+  if (modal && modal.type === "chipCount") {
+    const gameId = modal.gameId, pid = modal.playerId;
+    const inputs = [...app.querySelectorAll("[data-cc-type]")];
+    const readCounts = () => { const o = {}; inputs.forEach(i => { const n = parseInt(i.value, 10); if (n > 0) o[i.dataset.ccType] = n; }); return o; };
+    const sumOf = () => Math.round(inputs.reduce((t, i) => t + (parseInt(i.value, 10) || 0) * (parseFloat(i.dataset.ccTypeValue) || 0), 0) * 100) / 100;
+    const updBtn = document.getElementById("cc-update");
+    const refresh = () => {
+      const sum = sumOf(), st = document.getElementById("cc-status"), rec = parseFloat(st && st.dataset.recorded) || 0;
+      inputs.forEach(i => {
+        const n = parseInt(i.value, 10) || 0, v = parseFloat(i.dataset.ccTypeValue) || 0, tt = Math.round(n * v * 100) / 100, x = app.querySelector(`[data-cc-type-x="${i.dataset.ccType}"]`);
+        if (x) x.innerHTML = x.innerHTML.includes("<br>") ? `×${v}<br>₪${tt}` : `×${v} = ₪${tt}`;
+      });
+      const sm = document.getElementById("cc-sum"); if (sm) sm.textContent = "₪" + sum;
+      const match = Math.abs(sum - rec) < 0.01;
+      if (st) {
+        st.className = "cc-status" + (sum > 0 ? (match ? " ok" : " bad") : "");
+        st.textContent = sum <= 0 ? "" : match ? "✓ הספירה תואמת לסכום שנרשם" : `הפרש של ₪${Math.abs(Math.round((sum - rec) * 100) / 100)} ${sum > rec ? "מעל" : "מתחת"} לסכום שנרשם`;
+      }
+      if (updBtn) {
+        updBtn.style.display = sum > 0 && !match ? "" : "none";
+        updBtn.innerHTML = `${icon('coins')} עדכן את הסכום ל-₪${sum}`;
+      }
+      modal.counts = readCounts();
+    };
+    refresh();
+    // typing keeps the count (not the amount) - saved when the field is left
+    inputs.forEach(i => { i.oninput = refresh; i.onchange = async () => {
+      const g = getGame(gameId), co = (g.cashouts || {})[pid]; if (!co) return;
+      const counts = readCounts(), had = co.chipCounts || {};
+      if (JSON.stringify(Object.entries(counts).sort()) === JSON.stringify(Object.entries(had).sort())) return;
+      try {
+        const ts = co.ts;
+        if (USE_RELATIONAL_API) { await v2SetCashout(gameId, pid, co.amount, co.arrangedWith || [], undefined, counts); getGame(gameId).cashouts[pid].ts = ts; }
+        else await mutateAndSave(() => { const fg = getGame(gameId); const cur = fg.cashouts[pid]; if (cur) { if (Object.keys(counts).length) cur.chipCounts = counts; else delete cur.chipCounts; } });
+      } catch(e) { showAlert(e && e.status === 423 ? "הערב נעול - צריך לפתוח אותו לעריכה קודם." : "שמירת הספירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); }
+    }; });
+    if (updBtn) updBtn.onclick = async () => {
+      const g = getGame(gameId), co = (g.cashouts || {})[pid]; if (!co) return;
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      const amount = sumOf(), typed = {}; inputs.forEach(i => { typed[i.dataset.ccType] = i.value; });
+      const counts = chipCountsFor(getCommunity(g.communityId), typed, amount);
+      const nm = (g.players.find(pl => pl.id === pid) || {}).name || "";
+      if (!await showConfirm(`לעדכן את הסכום של ${nm} מ-₪${Math.round(co.amount * 100) / 100} ל-₪${amount}?`, {okLabel: "עדכן", cancelLabel: "ביטול"})) return;
+      updBtn.disabled = true; showButtonLoading(updBtn);
+      try {
+        if (USE_RELATIONAL_API) { await v2SetCashout(gameId, pid, amount, co.arrangedWith || [], amount, counts); await v2MaybeAutoCloseNight(gameId); }
+        else await mutateAndSave(() => { const fg = getGame(gameId); fg.cashouts[pid] = {...fg.cashouts[pid], amount, ...(counts ? {chipCounts: counts} : {})}; if (!fg.liveChips) fg.liveChips = {}; fg.liveChips[pid] = amount; maybeAutoCloseNight(fg); });
+      } catch(e) { showAlert(e && e.status === 423 ? "הערב נעול - צריך לפתוח אותו לעריכה קודם." : "העדכון נכשל - בדקו את החיבור לאינטרנט ונסו שוב."); updBtn.disabled = false; render(); return; }
+      closeModal();
+    };
+  }
   // "נשאר לך להעביר עוד ₪X" on the after-leaving screen: the paying window for the rest
   // "תשלום עכשיו" (see payNowHtml): open / close the list, tick a recipient, open the app,
   // confirm the transfer.
