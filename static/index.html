@@ -1633,6 +1633,8 @@ html.theme-light .pick-view-back{color:#9a5f12;}
 /* ---------- club profile: cash | tournament, and the tournament screen ---------- */
 .tm-switch{display:flex;margin:0 0 12px;border:1.5px solid var(--frame-c,var(--gold));border-radius:14px;overflow:hidden;}
 .tm-switch button{flex:1;padding:9px 0;font:inherit;font-size:17px;font-weight:800;background:transparent;border:none;color:var(--text);cursor:pointer;}
+.tm-switch button.off{opacity:.55;}
+.tm-switch .tm-cb{width:18px;height:18px;margin:0 0 0 6px;vertical-align:-3px;accent-color:#2f7a3a;cursor:pointer;}
 .tm-switch button.on{background:linear-gradient(180deg,#fde68a 0%,#f2c14e 45%,#c8922a 100%);color:#2a1d05;cursor:default;}
 .tour-tabs{display:flex;gap:6px;}
 .tour-tabs button{flex:1;padding:9px 0 8px;border-radius:12px 12px 0 0;font:inherit;font-weight:800;font-size:16px;background:rgba(0,0,0,.22);color:var(--muted);border:1px solid rgba(212,175,55,.35);border-bottom:none;cursor:pointer;}
@@ -6589,11 +6591,30 @@ async function saveAllSetup(andClose){
 // community-setup flow, opened together from the home card's gear button or the
 // missing-setup warning banner.
 
+// Whether a game type is relevant to the club: the checkbox on its tab in the club profile
+// (kept in the club's tournamentSettings as cashOn / tourOn = 0; unset means on).
+function clubModeOn(c, mode){
+  const ts = c && c.tournamentSettings;
+  return !(ts && ts[mode === "cash" ? "cashOn" : "tourOn"] === 0);
+}
+async function setClubMode(communityId, mode, on){
+  const c = getCommunity(communityId); if (!c) return;
+  const other = mode === "cash" ? "tour" : "cash";
+  if (!on && !clubModeOn(c, other)) { showAlert("חייב להישאר לפחות סוג משחק אחד פעיל במועדון."); render(); return; }
+  const settings = Object.assign({}, c.tournamentSettings || {}, {[mode === "cash" ? "cashOn" : "tourOn"]: on ? 1 : 0});
+  try {
+    if (USE_RELATIONAL_API) await v2UpdateCommunity(communityId, {tournamentSettings: settings});
+    else { c.tournamentSettings = settings; saveState(); }
+  } catch (e) { showAlert("השמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); }
+  render();
+}
 // "💵 קאש | 🏆 טורניר" over the club profile's tabs.
 function setupModeSwitchHtml(communityId, on){
   const c = getCommunity(communityId);
   if (!c || !(isSuperAdmin() || isClubCreator(c))) return "";   // the tournament profile is the club owner's
-  return `<div class="tm-switch"><button type="button" class="${on === "cash" ? "on" : ""}" ${on === "cash" ? "" : `data-setup-mode="cash" data-setup-community="${communityId}"`}>💵 קאש</button><button type="button" class="${on === "tour" ? "on" : ""}" ${on === "tour" ? "" : `data-setup-mode="tour" data-setup-community="${communityId}"`}>🏆 טורניר</button></div>`;
+  const cb = m => `<input type="checkbox" class="tm-cb" data-mode-toggle="${m}" data-setup-community="${communityId}" ${clubModeOn(c, m) ? "checked" : ""} title="${m === "cash" ? "המועדון משחק קאש" : "המועדון משחק טורנירים"}" aria-label="${m === "cash" ? "קאש רלוונטי למועדון" : "טורניר רלוונטי למועדון"}">`;
+  const bt = (m, label) => `<button type="button" class="${on === m ? "on" : ""}${clubModeOn(c, m) ? "" : " off"}" ${on === m ? "" : `data-setup-mode="${m}" data-setup-community="${communityId}"`}>${cb(m)}${label}</button>`;
+  return `<div class="tm-switch">${bt("cash", "💵 קאש")}${bt("tour", "🏆 טורניר")}</div>`;
 }
 // ---------- Tournament (club profile) - stage 1: the screen only, nothing saved ----------
 const TOUR_DEFAULTS = {tab: "struct", fee: 20, prize: 80, chips: 10000, early: 5, rebuys: 0, rebuyChips: 10000,
@@ -7428,6 +7449,8 @@ async function saveTourSettings(){
     if (modal && modal.type === "tourSetup") { modal.tourSaved = JSON.stringify(settings); render(); }
     return true;
   }
+  const live = (getCommunity(cid) || {}).tournamentSettings || {};
+  ["cashOn", "tourOn"].forEach(k => { if (live[k] === 0) settings[k] = 0; });
   if (USE_RELATIONAL_API) {
     try { await v2UpdateCommunity(cid, {tournamentSettings: settings}); }
     catch (e) { showAlert(setupSaveErrorText(e, "tour")); return false; }
@@ -12588,7 +12611,8 @@ function renderModal(m){
     const c = getCommunity(m.communityId);
     // Cash or tournament - the tournament option is the club admins' (a player never sees it).
     const canTour = !!c && (isCommunityAdmin(c) || isSuperAdmin());
-    const tourMode = canTour && m.mode === "tour";
+    const cashOk = !c || clubModeOn(c, "cash"), tourOk = canTour && clubModeOn(c, "tour");
+    const tourMode = tourOk && (m.mode === "tour" || !cashOk);
     const clubTour = c && c.tournamentSettings;
     const t = Object.assign({}, TOUR_DEFAULTS, m.tour || clubTour || {});
     const edited = !!m.tour && JSON.stringify(tourSavedPart(t)) !== JSON.stringify(tourSavedPart(Object.assign({}, TOUR_DEFAULTS, clubTour || {})));
@@ -12601,7 +12625,7 @@ function renderModal(m){
     title = "שולחן חדש";
     body = `
       <div class="field"><label>שם השולחן</label><input type="text" id="new-game-name" value="${esc(m.name ?? defaultGameName(m.communityId))}" placeholder="${esc(c ? c.name : "")}" onfocus="this.select()" autofocus></div>
-      ${canTour ? `<div class="tm-switch"><button type="button" class="${tourMode ? "" : "on"}" data-newgame-mode="cash">💵 קאש</button><button type="button" class="${tourMode ? "on" : ""}" data-newgame-mode="tour">🏆 טורניר</button></div>` : ""}
+      ${canTour && cashOk && tourOk ? `<div class="tm-switch"><button type="button" class="${tourMode ? "" : "on"}" data-newgame-mode="cash">💵 קאש</button><button type="button" class="${tourMode ? "on" : ""}" data-newgame-mode="tour">🏆 טורניר</button></div>` : ""}
       ${!tourMode ? `<p style="color:var(--muted);font-size:16px;margin-top:${canTour ? "-2px" : "-6px"};">אחרי היצירה תוכלו להושיב שחקנים סביב השולחן.</p>
       <button class="btn btn-primary btn-block" data-create-game>פתח שולחן</button>`
       : !clubTour ? `<p class="tour-empty" style="margin:0 0 12px;">עוד לא הוגדר טורניר למועדון - הגדירו אותו בפרופיל המועדון ← 🏆 טורניר.</p>
@@ -14041,6 +14065,10 @@ function attachHandlers(){
   const setupSaveBtn = app.querySelector("[data-setup-save]");
   if (setupSaveBtn) setupSaveBtn.onclick = () => saveAllSetup(false);
   // Cash | Tournament (club profile). Tournament keeps the cash tabs' draft untouched.
+  app.querySelectorAll("[data-mode-toggle]").forEach(el => {
+    el.onclick = (e) => e.stopPropagation();
+    el.onchange = (e) => { e.stopPropagation(); if (isSetupModal(modal)) captureSetupDraft(); setClubMode(el.dataset.setupCommunity, el.dataset.modeToggle, el.checked); };
+  });
   app.querySelectorAll("[data-setup-mode]").forEach(el => el.onclick = () => {
     const cid = el.dataset.setupCommunity;
     if (el.dataset.setupMode === "tour") {
