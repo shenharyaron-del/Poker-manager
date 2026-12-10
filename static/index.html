@@ -1205,7 +1205,7 @@ html.theme-light .tp-row{border-color:var(--card-b)!important;}
 .cc-ico{background:none;border:none;padding:0;margin:0 0 0 6px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;vertical-align:middle;flex-shrink:0;}
 .cc-ico svg{width:30px;height:22px;display:block;}
 .cc-ico.ver{position:relative}
-.cc-ico.ver::after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#16a34a;font-size:30px;font-weight:900;line-height:1;-webkit-text-stroke:2px #fff;paint-order:stroke fill;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none}
+.cc-ico.ver::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13l6 6L21 5' stroke='%23fff' stroke-width='8'/%3E%3Cpath d='M3 13l6 6L21 5' stroke='%2316a34a' stroke-width='4'/%3E%3C/svg%3E") center/22px 22px no-repeat;pointer-events:none}
 .cc-ico.off svg{filter:grayscale(1);opacity:.55;}
 .cc-line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;font-size:17px;}
 .cc-status{text-align:center;font-weight:800;font-size:17px;margin:8px 0 4px;min-height:24px;}
@@ -10024,7 +10024,7 @@ const CC_OK = "_ok";   // marker kept inside chipCounts: the count was checked a
 const CHIPS_ICON_SVG = `<svg viewBox="0 0 30 22" aria-hidden="true"><g stroke="#fff" stroke-width="1.2"><circle cx="9" cy="13" r="7.4" fill="#d62839"/><circle cx="21" cy="13" r="7.4" fill="#2563eb"/><circle cx="15" cy="8.5" r="7.4" fill="#16a34a"/></g><g fill="none" stroke="#fff" stroke-width="1.1" stroke-dasharray="2 2.2" opacity=".85"><circle cx="9" cy="13" r="4.4"/><circle cx="21" cy="13" r="4.4"/><circle cx="15" cy="8.5" r="4.4"/></g></svg>`;
 function chipsIconHtml(g, pid){
   const co = (g.cashouts || {})[pid], counted = !!(co && co.chipCounts && Object.keys(co.chipCounts).some(k => k !== CC_OK)), verified = !!(co && co.chipCounts && co.chipCounts[CC_OK]);
-  return `<button type="button" class="cc-ico${counted || verified ? "" : " off"}${verified ? " ver" : ""}" data-cc-open="${esc(pid)}" data-cc-game="${esc(g.id)}" title="${counted ? "ספירת ז'יטונים" : "לא נספר לפי ז'יטונים - הקלדה לבדיקה"}" aria-label="ספירת ז'יטונים">${CHIPS_ICON_SVG}</button>`;
+  return `<button type="button" class="cc-ico${counted ? "" : " off"}${verified ? " ver" : ""}" data-cc-open="${esc(pid)}" data-cc-game="${esc(g.id)}" title="${counted ? "ספירת ז'יטונים" : "לא נספר לפי ז'יטונים - הקלדה לבדיקה"}" aria-label="ספירת ז'יטונים">${CHIPS_ICON_SVG}</button>`;
 }
 // Counts by chip type worth keeping: whole counts of the club's own chips that add up to the
 // amount being saved (if the amount was typed over them, they no longer describe it).
