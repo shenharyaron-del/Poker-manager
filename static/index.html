@@ -12707,8 +12707,8 @@ function renderModal(m){
       </div>
       <div class="cc-line"><span>הספירה</span><b id="cc-sum">₪${sum}</b></div>
       <div class="cc-status" id="cc-status" data-recorded="${recorded}"></div>
-      ${editable ? `<button type="button" class="btn btn-primary btn-block" id="cc-approve" style="margin-top:8px;">${stored[CC_OK] ? "✓ הספירה אושרה" : "✓ אישור הספירה"}</button>` : ""}
-      ${editable ? `<button type="button" class="btn btn-blue btn-block" id="cc-update" data-cc-update="${esc(pid)}" style="display:none;"></button>` : `<p class="lb-note" style="text-align:center;">אפשר רק לצפות בספירה.</p>`}`;
+      ${editable ? `<button type="button" class="btn btn-primary btn-block" id="cc-approve" style="margin-top:10px;">${stored[CC_OK] ? "✓ הספירה אושרה" : "✓ אישור הספירה"}</button>` : ""}
+      ${editable ? `<button type="button" class="btn btn-blue btn-block" id="cc-update" data-cc-update="${esc(pid)}" style="display:none;margin-top:10px;"></button>` : `<p class="lb-note" style="text-align:center;">אפשר רק לצפות בספירה.</p>`}`;
   } else if (m.type === "potFix") {
     title = "סידור קופה";
     body = renderPotFix(m.gameId);
