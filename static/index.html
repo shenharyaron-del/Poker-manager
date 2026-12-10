@@ -1364,6 +1364,14 @@ html.theme-light.theme-sand .pp-ci-amt,html.theme-light.theme-sand .pp-ci-out{co
 .pp-car-top-mid{flex:1;min-width:0;display:flex;justify-content:center;}
 .pp-car-top-mid .pp-me-card{flex:1;min-width:0;width:auto;margin:0 4px;padding:6px 8px;justify-content:center;}
 .pp-ci-ph{visibility:hidden;pointer-events:none;}
+/* 8 or more others: three raised - same width as a row item - and the picked card in the gap, its photo above the name */
+.pp-car-top.three{align-items:flex-start;}
+.pp-car-top.three>.pp-ci{flex:0 0 calc((100% - 8px) / 5);}
+.pp-car-top.three .pp-car-top-mid{align-self:stretch;}
+.pp-car-top.three .pp-car-top-mid .pp-me-card{flex-direction:column;gap:2px;margin:0 2px;padding:4px 4px 5px;}
+.pp-car-top.three .pp-me-av{width:56px;height:56px;}
+.pp-car-top.three .pp-me-card .pp-me-name{font-size:17px;}
+.pp-car-top.three .pp-me-card .pp-total{font-size:26px;}
 .pp-ci{flex:0 0 calc((100% - (var(--pp-per,4) - 1) * 2px) / var(--pp-per,4));scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 7px;border-radius:14px;border:1.5px solid transparent;background:transparent;color:var(--text);font-family:inherit;cursor:pointer;min-width:0;}
 .pp-ci.on{border-color:var(--gold);background:rgba(212,175,55,.14);box-shadow:0 0 12px rgba(212,175,55,.25);}
 .pp-ci-av{width:46px;height:46px;border-radius:50%;background-size:cover;background-position:center;border:2.5px solid #2f9e7a;box-shadow:0 2px 6px rgba(0,0,0,.35);flex-shrink:0;}
@@ -11124,9 +11132,10 @@ function playersCarouselHtml(key, g, c, ids, {onId = null, meId = null, attr, un
   // (the first over the right end, the second over the left); from 8 a row of 6 (the smaller
   // size) with two above; a 9th and on stay in the row, which scrolls
   const useArch = arch && ids.length >= 6;
-  const archRow = ids.length >= 8 ? 6 : 5;
-  const raisedIds = useArch ? ids.slice(archRow, archRow + 2) : [];
-  const rowIds = useArch ? ids.slice(0, archRow).concat(ids.slice(archRow + 2)) : ids;
+  const archRow = 5;   // always full size
+  const threeUp = useArch && ids.length >= 8;   // 8 or more: three raised (two over the right end), the picked card squeezed between
+  const raisedIds = useArch ? ids.slice(archRow, archRow + (threeUp ? 3 : 2)) : [];
+  const rowIds = useArch ? ids.slice(0, archRow).concat(ids.slice(archRow + raisedIds.length)) : ids;
   const itemHtml = id => {
     const out = id in (g.cashouts || {});
     const rp = c.roster.find(r => r.id === id);
@@ -11140,7 +11149,9 @@ function playersCarouselHtml(key, g, c, ids, {onId = null, meId = null, attr, un
   // A fieldset, so a legend (when there is one) sits on the frame itself.
   return `<fieldset class="pp-car${many ? " many" : ""}${useArch ? " arch" : ""}${under ? "" : " names-only"}${legend ? " has-legend" : ""}" data-pp-car="${key}" data-pp-row="${useArch ? archRow : 5}">
     ${legend ? `<legend class="pp-car-legend">${esc(legend)}</legend>` : ""}${useArch ? "" : top}
-    ${useArch ? `<div class="pp-car-top">${itemHtml(raisedIds[0])}<div class="pp-car-top-mid">${top}</div>${raisedIds[1] ? itemHtml(raisedIds[1]) : `<span class="pp-ci pp-ci-ph" aria-hidden="true"></span>`}</div>` : ""}
+    ${useArch ? (threeUp
+      ? `<div class="pp-car-top three">${itemHtml(raisedIds[0])}${itemHtml(raisedIds[1])}<div class="pp-car-top-mid">${top}</div>${itemHtml(raisedIds[2])}</div>`
+      : `<div class="pp-car-top">${itemHtml(raisedIds[0])}<div class="pp-car-top-mid">${top}</div>${raisedIds[1] ? itemHtml(raisedIds[1]) : `<span class="pp-ci pp-ci-ph" aria-hidden="true"></span>`}</div>`) : ""}
     <div class="pp-car-row">
     ${many ? `<button type="button" class="pp-car-arrow prev" data-pp-car-step="1" aria-label="הקודם"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>` : ""}
     <div class="pp-car-track" data-pp-car-track>${items}</div>
