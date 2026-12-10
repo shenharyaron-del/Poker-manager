@@ -1633,6 +1633,9 @@ html.theme-light .pick-view-back{color:#9a5f12;}
 /* ---------- club profile: cash | tournament, and the tournament screen ---------- */
 .tm-switch{display:flex;margin:0 0 12px;border:1.5px solid var(--frame-c,var(--gold));border-radius:14px;overflow:hidden;}
 .tm-switch button{flex:1;padding:9px 0;font:inherit;font-size:17px;font-weight:800;background:transparent;border:none;color:var(--text);cursor:pointer;}
+.pp-ci-av{position:relative;}
+.pp-ci-rb::before{content:"+";}
+.pp-ci-rb{position:absolute;top:-2px;inset-inline-end:-4px;min-width:20px;height:20px;border-radius:10px;padding:0 4px;box-sizing:border-box;background:#b9892f;color:#fff;font:800 12px/20px sans-serif;text-align:center;direction:ltr;unicode-bidi:isolate;box-shadow:0 0 0 2px #fff;pointer-events:none;}
 .tm-switch button.off{opacity:.55;}
 .tm-switch .tm-cb{width:18px;height:18px;margin:0 0 0 6px;vertical-align:-3px;accent-color:#2f7a3a;cursor:pointer;}
 .tm-switch button.on{background:linear-gradient(180deg,#fde68a 0%,#f2c14e 45%,#c8922a 100%);color:#2a1d05;cursor:default;}
@@ -11212,9 +11215,10 @@ function playersCarouselHtml(key, g, c, ids, {onId = null, meId = null, attr, un
   const itemHtml = id => {
     const out = id in (g.cashouts || {});
     const rp = c.roster.find(r => r.id === id);
+    const nBuys = (g.buyins || []).filter(bi => bi.playerId === id).length;   // more than one: a small "+N" rebuys badge
     const photo = (rp && getPlayerPhoto(rp)) || "/static/logo-watermark.png";
     return `<button type="button" class="pp-ci${id === onId ? " on" : ""}${id === meId ? " me" : ""}${out ? " out" : ""}" ${attr}="${id}">${id === gameTreasurer(g) ? TREASURER_TAG : ""}
-      <span class="pp-ci-av" style="background-image:url('${photo}')"></span>
+      <span class="pp-ci-av" style="background-image:url('${photo}')">${nBuys > 1 ? `<span class="pp-ci-rb" title="${nBuys - 1} ריביי">${nBuys - 1}</span>` : ""}</span>
       <bdi class="pp-ci-name">${esc(tableShortName(g, id))}</bdi>${under ? under(id) : ""}</button>`;
   };
   const items = rowIds.map(itemHtml).join("");
