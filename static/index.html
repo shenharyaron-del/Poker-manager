@@ -1203,6 +1203,16 @@ html.theme-light .tp-row{border-color:var(--card-b)!important;}
 .pf-head{font-size:13px;color:var(--muted);padding:0 12px;margin:4px 0;} .pf-head span:nth-child(n+3){text-align:center;}
 .pf-row{cursor:pointer;} .pf-name{font-size:17px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .pf-num{text-align:center;font-size:15px;}
+/* ספירת ז'יטונים icon: three chips, in color when counted by type, black and white when not */
+.ccv-ic{display:inline-flex;align-items:center;vertical-align:middle;background:none;border:none;padding:2px;margin-inline-end:4px;cursor:pointer;line-height:0;}
+.ccv-ic svg{display:block;}
+.ccv-ic.bw svg{filter:grayscale(1) contrast(1.1);opacity:.85;}
+.ccv-note{color:var(--muted);font-size:15px;text-align:center;margin:0 0 4px;}
+.ccv-sum{display:flex;justify-content:space-around;gap:10px;margin-top:12px;text-align:center;font-size:15px;color:var(--muted);}
+.ccv-sum b{display:block;font-size:20px;color:var(--text);}
+.ccv-match{text-align:center;font-size:15px;font-weight:700;min-height:20px;margin-top:6px;}
+.ccv-match.ok{color:#4ade80;} .ccv-match.off{color:#fda4af;}
+html.theme-light .ccv-match.ok{color:#15803d;} html.theme-light .ccv-match.off{color:#b91c1c;}
 .pf-sub{grid-column:2 / -1;font-size:13px;color:var(--muted);line-height:1.5;} .pf-buy{white-space:nowrap;}
 .pf-change{font-size:15px;font-weight:800;} .pf-change.up{color:#4ade80;} .pf-change.down{color:#f87171;}
 html.theme-light .pf-change.up{color:#15803d;} html.theme-light .pf-change.down{color:#b91c1c;}
@@ -10017,6 +10027,23 @@ function chipCountsFor(c, counts, amount){
   cvs.forEach(cv => { const n = parseInt((counts || {})[cv.id], 10); if (n > 0) { out[cv.id] = n; sum += n * (parseFloat(cv.value) || 0); } });
   return Object.keys(out).length && Math.abs(Math.round(sum * 100) / 100 - amount) < 0.01 ? out : null;
 }
+// The "ספירת ז'יטונים" icon beside a cashed-out player (סידור קופה, and the player screen's
+// "ז'יטונים בסוף הערב"): three chips in color when they counted by type on leaving, black and
+// white when they only typed an amount. A tap opens the same count-by-type grid
+// (chipCountView): what they counted, or empty to count now as a check.
+const CHIP3_SVG = `<svg viewBox="0 0 34 16" width="34" height="16" aria-hidden="true">${[["#dc2626", 8], ["#2563eb", 17], ["#16a34a", 26]].map(([col, x]) =>
+  `<circle cx="${x}" cy="8" r="7" fill="${col}" stroke="rgba(0,0,0,.45)" stroke-width="1"/><circle cx="${x}" cy="8" r="4.6" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="2.4 2.4"/><circle cx="${x}" cy="8" r="2.4" fill="${col}"/>`).join("")}</svg>`;
+// Counts typed in the chipCountView window, per "gameId:playerId" - kept on this device only
+// (a check count never changes the saved amount unless "עדכון" is pressed).
+const chipCheckDraft = {};
+function chipCountedByType(co){ return !!(co && co.chipCounts && Object.keys(co.chipCounts).length); }
+function chipCountIconHtml(g, pid){
+  const co = (g.cashouts || {})[pid];
+  if (!co) return "";
+  const counted = chipCountedByType(co);
+  const t = counted ? "ספירת הז'יטונים" : "לא נספר לפי סוג - ספירה לבדיקה";
+  return `<button type="button" class="ccv-ic${counted ? "" : " bw"}" data-chip-count-view="${esc(pid)}" title="${t}" aria-label="${t}">${CHIP3_SVG}</button>`;
+}
 const coEditDraft = {};   // what's typed in the ✎ frame, per "gameId:playerId"
 // Number fields that act "all selected" on focus: the value stays, highlighted, and the first
 // key typed replaces it (a backspace clears it) - without a real selection, which brings up
@@ -10164,7 +10191,7 @@ function renderPlayerScreen(gameId){
       ${viewingOther && p ? `<div class="co-who"><bdi>${esc(p.name)}</bdi></div>` : ""}
       <div class="co-lines">
         <div>קניה: ${Math.round(buyinTotal)} שח${canFixBuyins(g, pid) ? `<button type="button" class="co-edit-pen" data-fix-buyins="${pid}" title="תיקון סכום הקנייה" aria-label="תיקון סכום הקנייה">✎</button>` : ""}</div>
-        ${editing ? "" : `<div>ז'יטונים בסוף הערב: ${Math.round(finalChipsForInfo)} שח${canEndNightFor(g, pid) && !gameLocked(g) ? ` <button type="button" class="co-edit-pen" data-co-edit="${pid}" title="עדכון סכום היציאה" aria-label="עדכון סכום היציאה">✎</button>` : ""}</div>`}
+        ${editing ? "" : `<div>ז'יטונים בסוף הערב: ${Math.round(finalChipsForInfo)} שח${finalChipsForInfo > 0 ? " " + chipCountIconHtml(g, pid) : ""}${canEndNightFor(g, pid) && !gameLocked(g) ? ` <button type="button" class="co-edit-pen" data-co-edit="${pid}" title="עדכון סכום היציאה" aria-label="עדכון סכום היציאה">✎</button>` : ""}</div>`}
       </div>
       ${editing ? editFrame + shownProfitLine : shownProfitLine}
     `;
@@ -10882,7 +10909,7 @@ function renderPotFix(gameId){
           .map(b => `<span class="pf-buy"><bdi>${b.ts ? fmtTime(b.ts) : ""}</bdi> <bdi>₪${b.amount}</bdi></span>`).join(" · ");
         return `<label class="checkbox-row pf-row">
           <input type="checkbox" data-admin-balance-fix-toggle="${pid}" ${adminBalanceFixSelected[pid]?'checked':''}>
-          <b class="pf-name" data-pf-short="${esc(tableShortName(g, pid))}"><bdi>${esc(nameOf(pid))}</bdi>${change ? ` <span class="pf-change ${change > 0 ? "up" : "down"}"><bdi dir="ltr">₪${change>0?'+':'-'}${Math.abs(Math.round(change*100)/100)}</bdi></span>` : ''}</b>
+          <b class="pf-name" data-pf-short="${esc(tableShortName(g, pid))}">${chipCountIconHtml(g, pid)}<bdi>${esc(nameOf(pid))}</bdi>${change ? ` <span class="pf-change ${change > 0 ? "up" : "down"}"><bdi dir="ltr">₪${change>0?'+':'-'}${Math.abs(Math.round(change*100)/100)}</bdi></span>` : ''}</b>
           <span class="pf-num">₪${Math.round(buyinTotals[pid]||0)}</span>
           <span class="pf-num">₪${Math.round(liveChips[pid]||0)}</span>
           <span class="pf-num" style="color:${profitColor(playerProfit)};font-weight:700;"><bdi>${playerProfit>0?'+':''}${Math.round(playerProfit)}</bdi></span>
@@ -12634,6 +12661,39 @@ function renderModal(m){
   } else if (m.type === "potFix") {
     title = "סידור קופה";
     body = renderPotFix(m.gameId);
+  } else if (m.type === "chipCountView") {
+    // The count by chip type a player made on leaving, in the same grid as the end-of-night
+    // frame - or, when they only typed an amount, the empty grid to count now as a check.
+    // The saved amount never changes here unless "עדכון" is pressed (shown while the count
+    // doesn't match it, or once a saved count was changed).
+    const g = getGame(m.gameId) || {players: [], cashouts: {}};
+    const c = getCommunity(g.communityId) || {chipValues: []};
+    const pid = m.playerId, co = (g.cashouts || {})[pid] || {amount: 0};
+    const nm = tableShortName(g, pid);
+    const counted = chipCountedByType(co);
+    const key = m.gameId + ":" + pid;
+    const counts = chipCheckDraft[key] || co.chipCounts || {};
+    const cvs = (c.chipValues || []).filter(cv => parseFloat(cv.value) > 0), many = cvs.length >= 5;
+    const total = Math.round(cvs.reduce((s, cv) => s + (parseInt(counts[cv.id], 10) || 0) * (parseFloat(cv.value) || 0), 0) * 100) / 100;
+    const saved = Math.round((co.amount || 0) * 100) / 100;
+    const canUpdate = canEndNightFor(g, pid) && !gameLocked(g);
+    const line = cv => { const n = parseInt(counts[cv.id], 10) || 0, v = parseFloat(cv.value), tt = Math.round(n * v * 100) / 100; return many ? `×${v}<br>₪${tt}` : `×${v} = ₪${tt}`; };
+    title = `ספירת ז'יטונים · <bdi>${esc(nm)}</bdi>`;
+    body = !cvs.length ? `<div class="empty" style="padding:14px 0;font-size:18px;">לא הוגדרו ז'יטונים במועדון</div>` : `
+      <div class="ccv-note">${counted ? "נספר לפי סוג ביציאה מהשולחן" : "לא נספר לפי סוג - אפשר לספור כאן לבדיקה. הסכום השמור לא ישתנה."}</div>
+      <fieldset class="leave-frame co-frame ccv-frame" data-ccv-key="${esc(key)}" data-ccv-saved="${saved}" data-ccv-had="${counted ? 1 : 0}" data-ccv-orig="${esc(JSON.stringify(co.chipCounts || {}))}"><legend>ז'יטונים בסוף הערב</legend>
+        <div class="lv-types co-types${many ? " many" : ""}" style="grid-template-columns:repeat(${cvs.length},1fr);">
+          ${cvs.map(cv => cv.image ? `<img src="${esc(cv.image)}" alt="" draggable="false">` : `<span class="lv-type-noimg">₪${esc(String(cv.value))}</span>`).join("")}
+          ${cvs.map(cv => `<input type="number" inputmode="numeric" min="0" placeholder="0" data-ccv-type="${cv.id}" data-ccv-type-value="${esc(String(cv.value))}" value="${esc(String(counts[cv.id] ?? ""))}">`).join("")}
+          ${cvs.map(cv => `<div class="lv-type-x" data-ccv-type-x="${cv.id}">${line(cv)}</div>`).join("")}
+        </div>
+        <div class="ccv-sum">
+          <div><span>סכום שמור</span><b>₪${saved}</b></div>
+          <div><span>${counted && !chipCheckDraft[key] ? "סה\"כ בספירה" : "ספירה חדשה"}</span><b data-ccv-total>₪${total}</b></div>
+        </div>
+        <div class="ccv-match" data-ccv-match></div>
+        ${canUpdate ? `<div class="co-btns"><button type="button" class="co-edit-save" data-ccv-save="${esc(pid)}" hidden>עדכון</button></div>` : ""}
+      </fieldset>`;
   } else if (m.type === "pickViewPlayer") {
     // "בחר שחקן אחר" (not the treasurer): who to look at - view only
     const g = getGame(m.gameId) || {players: [], seats: [], cashouts: {}, buyins: []};
@@ -15215,6 +15275,71 @@ function attachHandlers(){
     if (el.checked) group.forEach(pid => { adminBalanceFixSelected[pid] = true; });
     render();
   });
+  // the ספירת ז'יטונים icon (סידור קופה rows, the player screen's end-of-night line): opens the
+  // count grid; from inside סידור קופה, closing it goes back there (modal.back). Inside the
+  // row's <label>, the tap mustn't tick the row's checkbox.
+  app.querySelectorAll("[data-chip-count-view]").forEach(el => el.onclick = e => {
+    e.preventDefault(); e.stopPropagation();
+    openModal({type: "chipCountView", gameId: nav.gameId, playerId: el.dataset.chipCountView, back: (modal && modal.type === "potFix") ? modal : null});
+  });
+  const ccvFrame = app.querySelector(".ccv-frame");
+  if (ccvFrame) {
+    const key = ccvFrame.dataset.ccvKey, saved = parseFloat(ccvFrame.dataset.ccvSaved) || 0;
+    const had = ccvFrame.dataset.ccvHad === "1";
+    let orig = {}; try { orig = JSON.parse(ccvFrame.dataset.ccvOrig || "{}"); } catch (e) {}
+    const read = () => {
+      let total = 0; const counts = {};
+      ccvFrame.querySelectorAll("[data-ccv-type]").forEach(i => {
+        const n = parseInt(i.value, 10) || 0, v = parseFloat(i.dataset.ccvTypeValue) || 0;
+        total += n * v; if (n > 0) counts[i.dataset.ccvType] = n;
+      });
+      return {total: Math.round(total * 100) / 100, counts};
+    };
+    const refresh = () => {
+      const {total, counts} = read();
+      const t = ccvFrame.querySelector("[data-ccv-total]"); if (t) t.textContent = `₪${total}`;
+      const changed = JSON.stringify(Object.keys(counts).sort().map(k => [k, counts[k]])) !== JSON.stringify(Object.keys(orig).sort().map(k => [k, orig[k]]));
+      const match = Math.abs(total - saved) < 0.01;
+      const typedAny = Object.keys(counts).length > 0;
+      const mEl = ccvFrame.querySelector("[data-ccv-match]");
+      if (mEl) {
+        const d = Math.round((total - saved) * 100) / 100;
+        mEl.className = "ccv-match" + (!typedAny ? "" : match ? " ok" : " off");
+        mEl.textContent = !typedAny ? "" : match ? "✓ תואם לסכום השמור" : `לא תואם · ${d > 0 ? "יותר" : "פחות"} ב-₪${Math.abs(d)}`;
+      }
+      // "עדכון": while a typed count doesn't match the saved amount, or once a saved count was changed
+      const b = ccvFrame.querySelector("[data-ccv-save]");
+      if (b) b.hidden = !(changed && (had || (typedAny && !match)));
+    };
+    ccvFrame.querySelectorAll("[data-ccv-type]").forEach(inp => {
+      hintReplace(inp);
+      inp.oninput = () => {
+        const n = parseInt(inp.value, 10) || 0, v = parseFloat(inp.dataset.ccvTypeValue) || 0, tt = Math.round(n * v * 100) / 100;
+        const x = ccvFrame.querySelector(`[data-ccv-type-x="${inp.dataset.ccvType}"]`);
+        if (x) x.innerHTML = x.innerHTML.includes("<br>") ? `×${v}<br>₪${tt}` : `×${v} = ₪${tt}`;
+        const typed = {}; ccvFrame.querySelectorAll("[data-ccv-type]").forEach(i => { typed[i.dataset.ccvType] = i.value; });
+        chipCheckDraft[key] = typed;
+        refresh();
+      };
+    });
+    refresh();
+    const saveBtn = ccvFrame.querySelector("[data-ccv-save]");
+    if (saveBtn) saveBtn.onclick = async () => {
+      const gameId = modal.gameId, pid = saveBtn.dataset.ccvSave, g = getGame(gameId), co = g && g.cashouts[pid];
+      if (!co) { closeModal(); return; }
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      const {total, counts} = read();
+      const chipCounts = chipCountsFor(getCommunity(g.communityId), counts, total);
+      saveBtn.disabled = true; showButtonLoading(saveBtn);
+      try {
+        if (USE_RELATIONAL_API) { await v2SetCashout(gameId, pid, total, co.arrangedWith || [], total, chipCounts); await v2MaybeAutoCloseNight(gameId); }
+        else await mutateAndSave(() => { const fg = getGame(gameId); fg.cashouts[pid] = {...fg.cashouts[pid], amount: total, ...(chipCounts ? {chipCounts} : {})}; if (!fg.liveChips) fg.liveChips = {}; fg.liveChips[pid] = total; maybeAutoCloseNight(fg); });
+      } catch (e) { showAlert(e && e.status === 423 ? "הערב נעול - צריך לפתוח אותו לעריכה קודם." : "שמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); saveBtn.disabled = false; render(); return; }
+      delete chipCheckDraft[key];
+      closeModal();
+      maybeOpenDirectPayAfterCashout(gameId, pid, total, true);
+    };
+  }
   // the pot-fix table: a name that doesn't fit beside its planned change shows the first name only
   // (or, when two at the table share it, the first name and the last name's initial)
   app.querySelectorAll(".pf-name[data-pf-short]").forEach(el => {
