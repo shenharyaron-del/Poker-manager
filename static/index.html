@@ -14561,7 +14561,8 @@ function attachHandlers(){
     const n = g.players.filter(pl => pl.id !== my && ((g.seats || []).includes(pl.id) || pl.id in (g.cashouts || {}))).length;
     playerListMode = ["solo", "carousel", "arch"].includes(el.dataset.togglePlayerMode) ? el.dataset.togglePlayerMode : "carousel";
     try { localStorage.setItem("poker-player-mode", playerListMode); } catch(e) {}
-    playerViewTarget = null; modal = null; render();
+    // the picked player stays; the carousel forgets its scroll so it brings them into view
+    delete ppCarScroll["player:" + g.id]; modal = null; render();
   });
   app.querySelectorAll("[data-pick-view-open]").forEach(el => el.onclick = () => openModal({type: "pickViewPlayer", gameId: nav.gameId}));
   app.querySelectorAll("[data-pick-view]").forEach(el => el.onclick = () => { playerViewTarget = el.dataset.pickView; modal = null; render(); });
