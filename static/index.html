@@ -8906,8 +8906,27 @@ function scrollKey(el){
   for (let e = el, i = 0; e && e.id !== "app" && i < 6; e = e.parentElement, i++) out.push(part(e));
   return out.join("<");
 }
+// Whose screen I'm acting on (playerViewTarget) survives the page being reloaded - coming back
+// from a payment app ("למי להעביר?" opens Bit / Paybox) can restart the page, and the player
+// being paid for must still be the one on screen. Kept per game for the browser session.
+let pvtRestored = false;
+function syncPlayerViewTarget(){
+  try {
+    if (!pvtRestored) {
+      pvtRestored = true;
+      const saved = sessionStorage.getItem("poker-view-target") || "";
+      const i = saved.indexOf(":"), gid = saved.slice(0, i), pid = saved.slice(i + 1);
+      if (!playerViewTarget && gid && nav.screen === "table" && nav.gameId === gid) {
+        const g = getGame(gid);
+        if (g && (g.players || []).some(pl => pl.id === pid)) playerViewTarget = pid;
+      }
+    }
+    sessionStorage.setItem("poker-view-target", playerViewTarget && nav.screen === "table" ? nav.gameId + ":" + playerViewTarget : "");
+  } catch(e) {}
+}
 function render(){
   if (!appReady) return;
+  syncPlayerViewTarget();
   // The night was closed (by someone else) while transfers were ticked but not confirmed:
   // save them rather than lose them.
   if (nav.screen === "table" && nav.gameId) {
