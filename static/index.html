@@ -1370,6 +1370,7 @@ html.theme-light.theme-sand .pp-ci-amt,html.theme-light.theme-sand .pp-ci-out{co
 .pp-car-top.three + .pp-car-row{margin-top:6px;}   /* room for a picked card in the row below, which rises over its top edge */
 .pp-car-top.three>.pp-ci{margin-top:6px!important;}   /* the raised players sit a little lower than the picked card on the left */
 .pp-car-top.three .pp-car-top-mid{align-self:stretch;}
+.pp-car-top.three .pp-car-top-mid .pp-me-card{width:100%;box-sizing:border-box;flex:1 1 auto;}   /* the same box whether it is a button (not picked) or a div (picked) */
 .pp-car-top.three .pp-car-top-mid .pp-me-card{flex-direction:column;gap:2px;margin:0 2px;padding:4px 4px 5px;}
 .pp-car-top.three .pp-me-av{width:56px;height:56px;}
 .pp-car-top.three .pp-me-card .pp-me-name{font-size:17px;}
@@ -1385,7 +1386,7 @@ fieldset.pp-car .pp-me-card.sel{background:#fff3cf!important;border-color:var(--
 html:not(.theme-light) fieldset.pp-car .pp-me-card.sel{background:rgba(201,162,74,.16)!important;}
 fieldset.pp-car .pp-me-card.sel .pp-me-av{box-shadow:0 0 0 3px var(--gold),0 2px 6px rgba(0,0,0,.4);}
 /* a picked raised player: the photo stays where it is (no rise, no growth) - only the ring and the fill show it */
-.pp-car .pp-car-top.three>.pp-ci.on{padding-top:4px!important;margin-top:6px!important;}
+.pp-car .pp-car-top.three>.pp-ci.on{padding-top:4px!important;margin-top:6px!important;margin-inline:0!important;}   /* no side overhang, so the center card keeps the same width whoever is picked */
 .pp-car .pp-car-top.three>.pp-ci.on .pp-ci-av{transform:none!important;}
 .pp-ci{flex:0 0 calc((100% - (var(--pp-per,4) - 1) * 2px) / var(--pp-per,4));scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 7px;border-radius:14px;border:1.5px solid transparent;background:transparent;color:var(--text);font-family:inherit;cursor:pointer;min-width:0;}
 .pp-ci.on{border-color:var(--gold);background:rgba(212,175,55,.14);box-shadow:0 0 12px rgba(212,175,55,.25);}
