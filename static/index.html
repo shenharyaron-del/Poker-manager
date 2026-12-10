@@ -8721,6 +8721,9 @@ function isSeatedInGame(g){
 // "סיים את הערב" ticked (and no amount yet): the end-of-night screen - its own page, no menu
 // and no tabs, left only by unticking or by "אישור" (or once someone else enters the amount).
 // Returns the player it's for, else null.
+// closed-night chip screens put away with "סגור מסך" (`gameId:playerId`): that player stays selected on
+// the player screen; ticking "סיים את הערב" for them brings the screen back.
+const lsClosedScreens = new Set();
 function leaveScreenPid(){
   if (nav.screen !== "table" || tableSubView !== "player") return null;
   const g = getGame(nav.gameId);
@@ -8729,7 +8732,7 @@ function leaveScreenPid(){
   const pid = (playerViewTarget && playerViewTarget !== "__tools__" && g.players.some(pl => pl.id === playerViewTarget) && canActForOthers(g)) ? playerViewTarget : mine;
   if (!pid || pid in (g.cashouts || {}) || !(g.seats || []).includes(pid) || !canEndNightFor(g, pid)) return null;
   // a closed night ("ערב סגור") ticks the box for everyone still at the table
-  return (leaveArmed[g.id + ":" + pid] || g.closed) ? pid : null;
+  return (leaveArmed[g.id + ":" + pid] || (g.closed && !lsClosedScreens.has(g.id + ":" + pid))) ? pid : null;
 }
 // A closed night: tonight's treasurer (or, with none, a table admin) steps between everyone
 // still at the table on the end-of-night screen. The players still in, in seat order.
@@ -14972,7 +14975,7 @@ function attachHandlers(){
   app.querySelectorAll("#lv-amount, #lv-chips, [data-lv-type]").forEach(i => hintReplace(i));
   // the end-of-night screen's tiles follow the amount as it's typed / counted
   app.querySelectorAll("[data-ls-reopen]").forEach(el => el.onclick = () => setNightClosed(el.dataset.lsReopen, false));
-  app.querySelectorAll("[data-ls-close]").forEach(el => el.onclick = () => { playerViewTarget = null; lsLastField = null; render(); });
+  app.querySelectorAll("[data-ls-close]").forEach(el => el.onclick = () => { const k = nav.gameId + ":" + leaveScreenPid(); lsClosedScreens.add(k); lsLastField = null; render(); });
   app.querySelectorAll("[data-ls-go]").forEach(el => el.onclick = () => {
     const g = getGame(nav.gameId), to = el.dataset.lsGo;
     playerViewTarget = to === (myIdentity.myPlayers || {})[g.communityId] ? null : to;
