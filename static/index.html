@@ -1367,6 +1367,7 @@ html.theme-light.theme-sand .pp-ci-amt,html.theme-light.theme-sand .pp-ci-out{co
 /* 8 or more others: three raised - same width as a row item - and the picked card in the gap, its photo above the name */
 .pp-car-top.three{align-items:flex-start;}
 .pp-car-top.three>.pp-ci{flex:0 0 calc((100% - 8px) / 5);}
+.pp-car-top.three + .pp-car-row{margin-top:6px;}   /* room for a picked card in the row below, which rises over its top edge */
 .pp-car-top.three>.pp-ci{margin-top:6px!important;}   /* the raised players sit a little lower than the picked card on the left */
 .pp-car-top.three .pp-car-top-mid{align-self:stretch;}
 .pp-car-top.three .pp-car-top-mid .pp-me-card{flex-direction:column;gap:2px;margin:0 2px;padding:4px 4px 5px;}
