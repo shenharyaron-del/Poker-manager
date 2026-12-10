@@ -1367,6 +1367,10 @@ html.theme-light.theme-sand .pp-ci-amt,html.theme-light.theme-sand .pp-ci-out{co
 /* 8 or more others: three raised - same width as a row item - and the picked card in the gap, its photo above the name */
 .pp-car-top.three{align-items:flex-start;}
 .pp-car-top.three>.pp-ci{flex:0 0 calc((100% - 8px) / 5);}
+/* a picked center player who has left: photo and name grey (the rest of the card stays readable) */
+fieldset.pp-car .pp-me-card.gone .pp-me-av{filter:grayscale(1);opacity:.55;}
+fieldset.pp-car .pp-me-card.gone .pp-me-name{color:#6b7280!important;}
+html:not(.theme-light) fieldset.pp-car .pp-me-card.gone .pp-me-name{color:#a3a9b3!important;}
 .pp-car-top.three + .pp-car-row{margin-top:6px;}   /* room for a picked card in the row below, which rises over its top edge */
 .pp-car-top.three>.pp-ci{margin-top:6px!important;}   /* the raised players sit a little lower than the picked card on the left */
 .pp-car-top.three .pp-car-top-mid{align-self:stretch;}
@@ -10467,7 +10471,7 @@ function renderPlayerScreen(gameId){
       if (mineOut) return `<button type="button" class="pp-me-card out" data-pp-back-me dir="rtl" title="מעבר למסך שלי">${meAv(myPlayerId)}<span class="pp-me-txt"><span class="pp-me-name"><bdi>${esc(me.name)}</bdi></span></span></button>`;
       return `<button type="button" class="pp-me-card" data-pp-back-me dir="rtl" title="חזרה למסך שלי">${meAv(myPlayerId)}<span class="pp-me-txt"><span class="pp-me-name"><bdi>${esc(me.name)}</bdi></span>${mineOut ? "" : `<span class="pp-total" data-player-total>₪${myTotal}</span>`}</span></button>`;
     }
-    return `<div class="pp-me-card${canActForOthers(g) && !notStarted ? " sel" : ""}" dir="rtl">${meAv(pid)}<span class="pp-me-txt"><span class="pp-me-name"${font ? ` style="font-size:${Math.min(font + 3, 23)}px;"` : ''}><bdi>${esc(nm)}</bdi>${cashedOut && !selfReturn ? ' · יצא' : ''}</span>${cashedOut ? (selfReturn ? `<button type="button" class="pp-self-return" data-self-return="${pid}">${RETURN_ICON}<span class="ret-txt">חזור למשחק</span></button>`
+    return `<div class="pp-me-card${canActForOthers(g) && !notStarted ? " sel" : ""}${cashedOut ? " gone" : ""}" dir="rtl">${meAv(pid)}<span class="pp-me-txt"><span class="pp-me-name"${font ? ` style="font-size:${Math.min(font + 3, 23)}px;"` : ''}><bdi>${esc(nm)}</bdi>${cashedOut && !selfReturn ? ' · יצא' : ''}</span>${cashedOut ? (selfReturn ? `<button type="button" class="pp-self-return" data-self-return="${pid}">${RETURN_ICON}<span class="ret-txt">חזור למשחק</span></button>`
       : (viewingOther && (gameTreasurer(g) ? iAmTreasurer(g) : isAdminView)) ? `<button type="button" class="pp-self-return" data-admin-return-to-game="${pid}">${RETURN_ICON}<span class="ret-txt">החזר למשחק</span></button>` : "") : `<span class="pp-total" data-player-total>₪${buyinTotal}</span>`}</span></div>`;
   })();
   // Tiles above the name: everyone who entered tonight, in order, then a "הזמן שחקן" tile
