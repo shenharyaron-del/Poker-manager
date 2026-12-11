@@ -3920,6 +3920,8 @@ async function v2ClearSeat(gameId, seatIndex){
   if (playerId) {
     g.buyins = g.buyins.filter(b => b.playerId !== playerId);
     delete g.liveChips[playerId];
+    // gone from the night's player list too (the server drops its game_players row)
+    if (!(playerId in (g.cashouts || {}))) g.players = (g.players || []).filter(pl => pl.id !== playerId);
   }
   await v2MaybeAutoCloseNight(gameId);
 }
@@ -10792,7 +10794,7 @@ function renderGameResultsScreen(gameId){
   const balances = computeBalances(synthGame);
   const myPlayerId = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
   const results = g.players
-    .filter(p => p.id in balances)
+    .filter(p => p.id in balances && (balances[p.id].buyins > 0 || balances[p.id].cashedOut))
     .map(p => ({ id: p.id, name: p.name, profit: Math.round(balances[p.id].profit * 100) / 100 }))
     .sort((a,b) => b.profit - a.profit);
   const topProfit = results.length ? results[0].profit : 0;
