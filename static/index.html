@@ -1641,6 +1641,8 @@ html.theme-light .pick-view-back{color:#9a5f12;}
 .pp-ci-rb[data-rb="5"]{background:#4a1d6b;}
 .pp-ci-rb[data-rb="6"]{background:#1f2937;}
 .pp-ci-rb::before{content:"+";}
+.pp-ci-done{position:absolute;top:calc(var(--pp-av,46px) - 14px);left:calc(50% + var(--pp-av,46px) / 2 - 16px);width:20px;height:20px;border-radius:50%;background:#2f9e7a;color:#fff;font:800 13px/20px sans-serif;text-align:center;box-shadow:0 0 0 2px #fff;z-index:5;pointer-events:none;}   /* a player who ended the night: a ✓ on the avatar corner */
+.pp-ci.on .pp-ci-done{top:calc(var(--pp-av,46px) - 6px);}
 .pp-ci-rb{position:absolute;top:-9px;inset-inline-end:-11px;min-width:20px;height:20px;border-radius:10px;padding:0 4px;box-sizing:border-box;background:#b9892f;color:#fff;font:800 12px/20px sans-serif;text-align:center;direction:ltr;unicode-bidi:isolate;box-shadow:0 0 0 2px #fff;pointer-events:none;z-index:5;}   /* always above neighbouring cards */
 .tm-switch button.off{opacity:.55;}
 .tm-switch .tm-cb{width:18px;height:18px;margin:0 0 0 6px;vertical-align:-3px;accent-color:#2f7a3a;cursor:pointer;}
@@ -11249,7 +11251,7 @@ function playersCarouselHtml(key, g, c, ids, {onId = null, meId = null, attr, un
     const nBuys = (g.buyins || []).filter(bi => bi.playerId === id).length;   // more than one: a small "+N" rebuys badge
     const photo = (rp && getPlayerPhoto(rp)) || "/static/logo-watermark.png";
     return `<button type="button" class="pp-ci${id === onId ? " on" : ""}${id === meId ? " me" : ""}${out ? " out" : ""}" ${attr}="${id}">${id === gameTreasurer(g) ? TREASURER_TAG : ""}
-      <span class="pp-ci-av" style="background-image:url('${photo}')">${nBuys > 1 ? `<span class="pp-ci-rb" data-rb="${Math.min(nBuys - 1, 6)}" title="${nBuys - 1} ריביי">${nBuys - 1}</span>` : ""}</span>
+      <span class="pp-ci-av" style="background-image:url('${photo}')">${nBuys > 1 ? `<span class="pp-ci-rb" data-rb="${Math.min(nBuys - 1, 6)}" title="${nBuys - 1} ריביי">${nBuys - 1}</span>` : ""}</span>${out ? `<span class="pp-ci-done" aria-hidden="true">✓</span>` : ""}
       <bdi class="pp-ci-name">${esc(tableShortName(g, id))}</bdi>${under ? under(id) : ""}</button>`;
   };
   const items = rowIds.map(itemHtml).join("");
