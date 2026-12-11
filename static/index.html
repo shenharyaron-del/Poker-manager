@@ -12503,8 +12503,8 @@ function renderModal(m){
         : `<span class="icon-btn${isAdminRow?' gold':''}" style="cursor:default;" title="${isAdminRow?'אדמין':'שחקן'}">${roleIcon}</span>`;
       return `<div class="roster-row">
         <div class="row rr-main">${isSuperAdmin()
-          ? `<button type="button" class="roster-stats-link rr-name" data-player-stats="${p.id}" title="הביצועים של ${esc(p.name)}">${icon('bar')}<span>${esc(p.name)}</span></button><button type="button" class="icon-btn" data-player-profile="${p.id}" title="פרופיל של ${esc(p.name)}">${icon('user')}</button>`
-          : `<span class="rr-name"><span>${esc(p.name)}</span></span>${viewerIsAdmin ? `<button type="button" class="icon-btn" data-player-profile="${p.id}" title="פרופיל של ${esc(p.name)}">${icon('user')}</button>` : ""}`}${bitBadge(p)}${netBadge(playerNetProfit(m.communityId, p.id))}</div>
+          ? `<button type="button" class="roster-stats-link rr-name" data-player-stats="${p.id}" title="הביצועים של ${esc(p.name)}">${icon('bar')}<span>${esc(p.name)}</span></button><button type="button" class="icon-btn" data-player-profile="${p.id}" title="פרופיל של ${esc(p.name)}">${icon('camera')}</button>`
+          : `<span class="rr-name"><span>${esc(p.name)}</span></span>${viewerIsAdmin ? `<button type="button" class="icon-btn" data-player-profile="${p.id}" title="פרופיל של ${esc(p.name)}">${icon('camera')}</button>` : ""}`}${bitBadge(p)}${netBadge(playerNetProfit(m.communityId, p.id))}</div>
         <div class="row" style="gap:4px;flex-shrink:0;">
           ${roleBtn}
           ${(viewerIsAdmin || isSuperAdmin()) && !isCreatorRow ? `<button class="icon-btn danger" data-remove-player="${p.id}" title="הורדה מהמועדון">${icon('trash')}</button>` : ""}
