@@ -5773,10 +5773,15 @@ function markBitSetupAsked(gameId){ bitSetupAskedMem.add(gameId); try { localSto
 
 function getPlayerPhone(p){ return p.clientId ? (getGlobalPlayer(p.clientId).phone || "") : (p.phone || ""); }
 function setPlayerPhone(p, phone){ if (p.clientId) setGlobalPlayer(p.clientId, {phone}); else p.phone = phone; }
-// Avatars are global-only - a roster entry someone just typed in by hand (no linked
-// device) has no shared identity to hang a photo off of, so it simply can't have one.
-function getPlayerPhoto(p){ return p.clientId ? getGlobalPlayer(p.clientId).photo : undefined; }
-function setPlayerPhoto(p, photo){ if (p.clientId) setGlobalPlayer(p.clientId, {photo}); }
+// A linked player's avatar is global (follows the account). A roster entry typed in by hand
+// has no account, so an admin's photo for it lives on the roster row itself (p.photo); once
+// the person links an account with its own photo, that one wins.
+function getPlayerPhoto(p){ return p.clientId ? (getGlobalPlayer(p.clientId).photo || p.photo) : p.photo; }
+function setPlayerPhoto(p, photo, communityId){
+  if (p.clientId) { setGlobalPlayer(p.clientId, {photo}); return; }
+  p.photo = photo;
+  if (communityId) v2Fetch("PATCH", `/communities/${communityId}/roster/${p.id}`, {photo}).catch(() => showAlert("שמירת התמונה נכשלה - נסו שוב."));
+}
 // Every photo (avatar, custom-avatar-library image) is uploaded here once and then
 // referenced everywhere else by this short URL, instead of embedding its full base64
 // data directly in shared state - that used to mean every player's photo got resent on
@@ -8012,8 +8017,7 @@ function openFilePicker(communityId, playerId, useCamera){
       if (!communityId) { setGlobalPlayer(myIdentity.id, {photo}); saveState(); updateAccount({photo}); render(); return; }
       const c = getCommunity(communityId);
       const rp = c && c.roster.find(pl => pl.id === playerId);
-      if (rp && !rp.clientId) { showAlert("אפשר לקבוע אווטר רק לשחקן שנכנס בעצמו דרך קישור הזמנה."); return; }
-      if (rp) { setPlayerPhoto(rp, photo); saveState(); render(); }
+      if (rp) { setPlayerPhoto(rp, photo, communityId); saveState(); render(); }
     });
   };
   selfieInput.click();
@@ -12535,7 +12539,7 @@ function renderModal(m){
       const row = (k, v) => `<div class="roster-row"><span>${k}</span><span dir="auto" style="text-align:left;word-break:break-all;">${v}</span></div>`;
       title = `פרופיל — ${esc(p.name)}`;
       body = `<div style="display:flex;justify-content:center;margin:0 0 10px;"><span class="pp-ci-av" style="width:84px;height:84px;display:block;background-size:cover;background-position:center;border-radius:50%;background-image:url('${photo || "/static/logo-watermark.png"}')"></span></div>
-        ${p.clientId ? `<div style="display:flex;justify-content:center;margin:0 0 12px;"><button type="button" class="btn btn-ghost btn-sm" data-change-player-photo="${p.id}">שנה תמונה</button></div>` : ""}
+        <div style="display:flex;justify-content:center;margin:0 0 12px;"><button type="button" class="btn btn-ghost btn-sm" data-change-player-photo="${p.id}">שנה תמונה</button></div>
         ${row("שם", esc(p.name))}
         ${row("חשבון מקושר", p.clientId ? "כן" : "לא (שורה שנוספה ידנית)")}
         ${isSuperAdmin() ? row("טלפון", phone ? esc(phone) : "—") + row("ביט", bit ? `<span dir="ltr">${esc(bit)}</span>` : gp.noBit ? "סימן שאין לו ביט" : "לא הוגדר") : ""}
@@ -16047,8 +16051,7 @@ function attachHandlers(){
       }
       const c = getCommunity(modal.communityId);
       const rp = c && c.roster.find(pl => pl.id === modal.playerId);
-      if (rp && photo && !rp.clientId) { showAlert("אפשר לקבוע אווטר רק לשחקן שנכנס בעצמו דרך קישור הזמנה."); closeModal(); return; }
-      if (rp && photo) { setPlayerPhoto(rp, photo); saveState(); }
+      if (rp && photo) { setPlayerPhoto(rp, photo, modal.communityId); saveState(); }
       closeModal();
     });
   }

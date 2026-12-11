@@ -254,6 +254,9 @@ _INIT_STATEMENTS = (
     # feed - 'male' is the default for every existing row and every new one unless set
     # otherwise in player settings.
     "ALTER TABLE roster_players ADD COLUMN IF NOT EXISTS gender TEXT NOT NULL DEFAULT 'male'",
+    # A photo an admin set for a player who has no linked account (added by hand) - such a
+    # row has no globalPlayers entry to hold one. A linked account's own photo wins.
+    "ALTER TABLE roster_players ADD COLUMN IF NOT EXISTS photo TEXT NULL",
     # The 3 quick-buyin amounts shown on every buy-in button in this community (plus
     # "אחר" for anything else) - NULL means "use the app default" (client-side
     # DEFAULT_BUYIN_AMOUNTS), so existing communities don't need a migration/backfill.
@@ -1497,7 +1500,7 @@ def _roster_patch_denied(community_id, player_id, body):
     # already someone else's (a pre-registered row, linked to its own id, isn't anyone's
     # yet); or a table admin's pre-registered guest, whose new unlinked row is linked to its
     # own id (pre-registered with an email by an earlier version of the "add player" form).
-    if "isAdmin" in body:
+    if "isAdmin" in body or "photo" in body:
         denied = _guard(community_id=community_id, need="community_admin")
         if denied:
             return denied
@@ -1602,15 +1605,17 @@ def v2_list_communities():
                     by_id[community_id]["bitLinks"].append({"id": link_id, "name": name, "link": link})
 
                 cur.execute(
-                    "SELECT community_id, id, name, client_id, is_admin, gender FROM roster_players WHERE community_id = ANY(%s)",
+                    "SELECT community_id, id, name, client_id, is_admin, gender, photo FROM roster_players WHERE community_id = ANY(%s)",
                     (ids,),
                 )
-                for community_id, pid, pname, client_id, is_admin, gender in cur.fetchall():
+                for community_id, pid, pname, client_id, is_admin, gender, rphoto in cur.fetchall():
                     entry = {"id": pid, "name": pname, "gender": gender or "male"}
                     if client_id:
                         entry["clientId"] = _pub(client_id)
                     if is_admin:
                         entry["isAdmin"] = True
+                    if rphoto:
+                        entry["photo"] = rphoto
                     by_id[community_id]["roster"].append(entry)
         conn.commit()
     if ver is not None:
@@ -2238,8 +2243,14 @@ def v2_update_roster_player(community_id, player_id):
     if "isAdmin" in body:
         sets.append("is_admin = %s")
         params.append(bool(body["isAdmin"]))
+    if "photo" in body:
+        photo = body["photo"]
+        if photo is not None and (not isinstance(photo, str) or len(photo) > 300):
+            return jsonify({"error": "bad photo"}), 400
+        sets.append("photo = %s")
+        params.append(photo or None)
     if not sets:
-        return jsonify({"error": "clientId or isAdmin required"}), 400
+        return jsonify({"error": "clientId, isAdmin or photo required"}), 400
     params.extend([player_id, community_id])
     with get_db() as conn:
         with conn.cursor() as cur:
