@@ -15085,7 +15085,11 @@ function attachHandlers(){
     const gameId = modal.gameId, pid = modal.playerId;
     const inputs = [...app.querySelectorAll("[data-cc-type]")];
     const readCounts = () => { const o = {}; inputs.forEach(i => { const n = parseInt(i.value, 10); if (n > 0) o[i.dataset.ccType] = n; }); return o; };
-    const saveCounts = async (counts) => {
+    // Saves go one after another: the field's own save on blur (counts only) must not land after
+    // - and wipe - the approval's save, which is what kept the ✓ off the icon.
+    let ccSaveChain = Promise.resolve();
+    const saveCounts = (counts) => { const run = ccSaveChain.then(() => saveCountsNow(counts)); ccSaveChain = run.catch(() => {}); return run; };
+    const saveCountsNow = async (counts) => {
       const g = getGame(gameId), co = (g.cashouts || {})[pid]; if (!co) return;
       const ts = co.ts;
       if (USE_RELATIONAL_API) { await v2SetCashout(gameId, pid, co.amount, co.arrangedWith || [], undefined, Object.keys(counts).length ? counts : null); const cur = getGame(gameId).cashouts[pid]; if (cur) cur.ts = ts; }
@@ -15117,11 +15121,7 @@ function attachHandlers(){
       const g = getGame(gameId), co = (g.cashouts || {})[pid]; if (!co) return;
       const counts = readCounts(), had = {...(co.chipCounts || {})}; delete had[CC_OK];
       if (JSON.stringify(Object.entries(counts).sort()) === JSON.stringify(Object.entries(had).sort())) return;
-      try {
-        const ts = co.ts;
-        if (USE_RELATIONAL_API) { await v2SetCashout(gameId, pid, co.amount, co.arrangedWith || [], undefined, counts); getGame(gameId).cashouts[pid].ts = ts; }
-        else await mutateAndSave(() => { const fg = getGame(gameId); const cur = fg.cashouts[pid]; if (cur) { if (Object.keys(counts).length) cur.chipCounts = counts; else delete cur.chipCounts; } });
-      } catch(e) { showAlert(e && e.status === 423 ? "הערב נעול - צריך לפתוח אותו לעריכה קודם." : "שמירת הספירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); }
+      try { await saveCounts(counts); } catch(e) { showAlert(e && e.status === 423 ? "הערב נעול - צריך לפתוח אותו לעריכה קודם." : "שמירת הספירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); }
     }; });
     const apprBtn = document.getElementById("cc-approve");
     if (apprBtn) apprBtn.onclick = async () => {
