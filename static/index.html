@@ -10131,7 +10131,12 @@ function renderPlayerScreen(gameId){
   // Admin-only "ערב סגור" toggle (g.closed) for groups that settle by direct transfers
   // between players - paybox/bit groups close through their own payment flow. On the
   // player screen since that's where the admin spends the night.
-  const showClosedToggle = isAdminView && !(c.settlementDefault === "paybox" || c.settlementDefault === "bit");
+  // In paybox/bit (WhatsApp-group) cash games the same box is the treasurer's alone, on top of
+  // the menu's "סגור משחק".
+  const isGroupPayClub = c.settlementDefault === "paybox" || c.settlementDefault === "bit";
+  const showClosedToggle = isGroupPayClub
+    ? (g.gameType !== "tournament" && iAmTreasurer(g))
+    : isAdminView;
   // Before "תחילת משחק" (see gameStarted): the start button (table admins) instead of
   // "סיימתי את הערב" / "ערב סגור".
   const notStarted = !gameStarted(g);
