@@ -1415,7 +1415,7 @@ fieldset.pp-car .pp-me-card.sel .pp-me-av{box-shadow:0 0 0 3px var(--gold),0 2px
    bottom where it was); everything in the row sits a bit lower so that taller frame clears
    the frame title above it, and the picked name a bit lower still, clear of the bigger
    avatar. */
-.pp-car-track{padding:18px 4px 0;margin:-10px -4px 0;}   /* top room so the picked player's rebuy badge isn't clipped */
+.pp-car-track{padding:18px 12px 0;margin:-10px -12px 0;scroll-padding-inline:12px;}   /* top room so the picked player's rebuy badge isn't clipped */
 .pp-ci.on{padding-top:12px;margin-top:-6px;align-self:flex-start;margin-inline:-4px;padding-inline:6px;flex-basis:calc((100% - (var(--pp-per,4) - 1) * 2px) / var(--pp-per,4) + 8px);position:relative;z-index:1;}
 .pp-ci.on .pp-ci-name{margin-top:7px;}
 /* selected player: slightly bigger avatar growing upward; name/amount stay on the same line as the others */
@@ -1641,7 +1641,7 @@ html.theme-light .pick-view-back{color:#9a5f12;}
 .pp-ci-rb[data-rb="5"]{background:#4a1d6b;}
 .pp-ci-rb[data-rb="6"]{background:#1f2937;}
 .pp-ci-rb::before{content:"+";}
-.pp-ci-rb{position:absolute;top:-9px;inset-inline-end:-11px;min-width:20px;height:20px;border-radius:10px;padding:0 4px;box-sizing:border-box;background:#b9892f;color:#fff;font:800 12px/20px sans-serif;text-align:center;direction:ltr;unicode-bidi:isolate;box-shadow:0 0 0 2px #fff;pointer-events:none;}
+.pp-ci-rb{position:absolute;top:-9px;inset-inline-end:-11px;min-width:20px;height:20px;border-radius:10px;padding:0 4px;box-sizing:border-box;background:#b9892f;color:#fff;font:800 12px/20px sans-serif;text-align:center;direction:ltr;unicode-bidi:isolate;box-shadow:0 0 0 2px #fff;pointer-events:none;z-index:5;}   /* always above neighbouring cards */
 .tm-switch button.off{opacity:.55;}
 .tm-switch .tm-cb{width:18px;height:18px;margin:0 0 0 6px;vertical-align:-3px;accent-color:#2f7a3a;cursor:pointer;}
 .tm-switch button.on{background:linear-gradient(180deg,#fde68a 0%,#f2c14e 45%,#c8922a 100%);color:#2a1d05;cursor:default;}
