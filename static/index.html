@@ -7924,20 +7924,68 @@ function processSelfieFile(file, callback){
   const reader = new FileReader();
   reader.onload = () => {
     const img = new Image();
-    img.onload = () => {
-      const size = 240;
-      const canvas = document.createElement("canvas");
-      canvas.width = size; canvas.height = size;
-      const ctx = canvas.getContext("2d");
-      const side = Math.min(img.naturalWidth, img.naturalHeight);
-      const sx = (img.naturalWidth - side) / 2;
-      const sy = (img.naturalHeight - side) / 2;
-      ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-      callback(canvas.toDataURL("image/jpeg", 0.75));
-    };
+    img.onload = () => cropSelfie(img, callback);
     img.src = reader.result;
   };
   reader.readAsDataURL(file);
+}
+// Lets the person drag (and zoom) the picked photo inside a round frame to choose which part
+// becomes the avatar; the callback only fires on "אישור".
+function cropSelfie(img, callback){
+  const V = Math.min(320, window.innerWidth - 40), OUT = 240;
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const minS = V / Math.min(iw, ih);          // the photo just covers the frame
+  let zoom = 1, s = minS, x = (V - iw * s) / 2, y = (V - ih * s) / 2;
+  const ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;direction:rtl;touch-action:none;";
+  ov.innerHTML = `<div style="color:#fff;font-size:18px;font-weight:700;">גררו כדי לבחור את האזור</div>
+    <div data-crop-frame style="width:${V}px;height:${V}px;border-radius:50%;overflow:hidden;position:relative;background:#000;box-shadow:0 0 0 3px #fff;touch-action:none;cursor:grab;">
+      <img data-crop-img src="${img.src}" draggable="false" style="position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;user-select:none;-webkit-user-drag:none;pointer-events:none;"></div>
+    <input data-crop-zoom type="range" min="1" max="4" step="0.01" value="1" style="width:${V}px;">
+    <div style="display:flex;gap:10px;width:${V}px;">
+      <button type="button" data-crop-ok class="btn btn-primary btn-block">אישור</button>
+      <button type="button" data-crop-cancel class="btn btn-ghost btn-block">ביטול</button></div>`;
+  document.body.appendChild(ov);
+  const frame = ov.querySelector("[data-crop-frame]"), el = ov.querySelector("[data-crop-img]"), slider = ov.querySelector("[data-crop-zoom]");
+  const apply = () => {
+    s = minS * zoom;
+    x = Math.min(0, Math.max(V - iw * s, x));
+    y = Math.min(0, Math.max(V - ih * s, y));
+    el.style.width = iw * s + "px"; el.style.height = ih * s + "px";
+    el.style.transform = `translate(${x}px,${y}px)`;
+  };
+  const setZoom = (z, cx, cy) => {      // zoom around a point of the frame
+    z = Math.min(4, Math.max(1, z));
+    const k = (minS * z) / s;
+    x = cx - (cx - x) * k; y = cy - (cy - y) * k;
+    zoom = z; slider.value = z; apply();
+  };
+  apply();
+  const pts = new Map(); let lastDist = 0;
+  frame.addEventListener("pointerdown", e => { frame.setPointerCapture(e.pointerId); pts.set(e.pointerId, {x: e.clientX, y: e.clientY}); lastDist = 0; frame.style.cursor = "grabbing"; });
+  frame.addEventListener("pointermove", e => {
+    const q = pts.get(e.pointerId); if (!q) return;
+    if (pts.size >= 2) {
+      pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
+      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (lastDist) setZoom(zoom * d / lastDist, V / 2, V / 2);
+      lastDist = d; return;
+    }
+    x += e.clientX - q.x; y += e.clientY - q.y;
+    pts.set(e.pointerId, {x: e.clientX, y: e.clientY}); apply();
+  });
+  const up = e => { pts.delete(e.pointerId); lastDist = 0; frame.style.cursor = "grab"; };
+  frame.addEventListener("pointerup", up); frame.addEventListener("pointercancel", up);
+  frame.addEventListener("wheel", e => { e.preventDefault(); const r = frame.getBoundingClientRect(); setZoom(zoom * (e.deltaY < 0 ? 1.1 : 0.9), e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+  slider.oninput = () => setZoom(parseFloat(slider.value), V / 2, V / 2);
+  ov.querySelector("[data-crop-cancel]").onclick = () => ov.remove();
+  ov.querySelector("[data-crop-ok]").onclick = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = OUT; canvas.height = OUT;
+    canvas.getContext("2d").drawImage(img, -x / s, -y / s, V / s, V / s, 0, 0, OUT, OUT);
+    ov.remove();
+    callback(canvas.toDataURL("image/jpeg", 0.75));
+  };
 }
 function openFilePicker(communityId, playerId, useCamera){
   if (!selfieInput) {
