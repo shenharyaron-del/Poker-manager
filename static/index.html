@@ -1402,7 +1402,7 @@ fieldset.pp-car .pp-me-card.sel .pp-me-av{box-shadow:0 0 0 3px var(--gold),0 2px
 .pp-car .pp-car-top.three>.pp-ci.on{padding-top:4px!important;margin-top:6px!important;margin-inline:0!important;}   /* no side overhang, so the center card keeps the same width whoever is picked */
 .pp-car .pp-car-top.three>.pp-ci.on .pp-ci-av{transform:none!important;}
 .pp-ci{flex:0 0 calc((100% - (var(--pp-per,4) - 1) * 2px) / var(--pp-per,4));scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 7px;border-radius:14px;border:1.5px solid transparent;background:transparent;color:var(--text);font-family:inherit;cursor:pointer;min-width:0;}
-.pp-ci.on{border-color:var(--gold);background:rgba(212,175,55,.14);box-shadow:0 0 12px rgba(212,175,55,.25);}
+.pp-ci.on{border-color:#f0c648;background:rgba(212,175,55,.34);box-shadow:0 0 14px rgba(240,198,72,.4);}
 .pp-ci-av{width:46px;height:46px;border-radius:50%;background-size:cover;background-position:center;border:2.5px solid #2f9e7a;box-shadow:0 2px 6px rgba(0,0,0,.35);flex-shrink:0;}
 .pp-ci.on .pp-ci-av{border-color:var(--gold);}
 /* The player picked in the carousel, 17% bigger - scaled in place, so the avatar keeps its
@@ -1415,7 +1415,7 @@ fieldset.pp-car .pp-me-card.sel .pp-me-av{box-shadow:0 0 0 3px var(--gold),0 2px
    bottom where it was); everything in the row sits a bit lower so that taller frame clears
    the frame title above it, and the picked name a bit lower still, clear of the bigger
    avatar. */
-.pp-car-track{padding:8px 4px 0;margin:0 -4px;}
+.pp-car-track{padding:18px 4px 0;margin:-10px -4px 0;}   /* top room so the picked player's rebuy badge isn't clipped */
 .pp-ci.on{padding-top:12px;margin-top:-6px;align-self:flex-start;margin-inline:-4px;padding-inline:6px;flex-basis:calc((100% - (var(--pp-per,4) - 1) * 2px) / var(--pp-per,4) + 8px);position:relative;z-index:1;}
 .pp-ci.on .pp-ci-name{margin-top:7px;}
 /* selected player: slightly bigger avatar growing upward; name/amount stay on the same line as the others */
