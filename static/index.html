@@ -3920,6 +3920,8 @@ async function v2ClearSeat(gameId, seatIndex){
   if (playerId) {
     g.buyins = g.buyins.filter(b => b.playerId !== playerId);
     delete g.liveChips[playerId];
+    // gone from the night's player list too (the server drops its game_players row)
+    if (!(playerId in (g.cashouts || {}))) g.players = (g.players || []).filter(pl => pl.id !== playerId);
   }
   await v2MaybeAutoCloseNight(gameId);
 }

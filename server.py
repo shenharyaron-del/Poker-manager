@@ -2941,8 +2941,7 @@ def v2_clear_seat(game_id, seat_index):
     if denied:
         return denied
     # Clearing a seat also drops that player's buy-ins in THIS game and their live_chips
-    # entry, matching removeSeat/"clear seat" - but NOT game_players, which keeps their
-    # history visible (see the removeFromGame purge below for the full-removal version).
+    # entry and now their game_players row too (a removed player is as if never there).
     with get_db() as conn:
         with conn.cursor() as cur:
             # Read the OLD occupant before clearing - RETURNING on the same UPDATE would
@@ -2965,6 +2964,11 @@ def v2_clear_seat(game_id, seat_index):
             updated_at = cur.fetchone()[0]
             if player_id:
                 cur.execute("DELETE FROM buyins WHERE game_id = %s AND player_id = %s", (game_id, player_id))
+                # Taken off the table = as if never in tonight's game: also gone from the
+                # night's player list (so not a ₪0 row in the results or the stats).
+                # Sitting down again re-adds them.
+                cur.execute("DELETE FROM game_players WHERE game_id = %s AND player_id = %s", (game_id, player_id))
+                cur.execute("DELETE FROM paybox_payments WHERE game_id = %s AND player_id = %s", (game_id, player_id))
                 cur.execute(
                     "UPDATE games SET live_chips = live_chips - %s WHERE id = %s", (player_id, game_id)
                 )
