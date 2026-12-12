@@ -5507,7 +5507,11 @@ function payNowHtml(g, c, pid, rest, forOther){
   const key = g.id + ":" + pid;
   const open = payNowOpen.has(key);
   const paidOut = Math.round((g.playerPayments || []).filter(pp => pp.fromPlayerId === pid).reduce((t, pp) => t + (pp.amount || 0), 0) * 100) / 100;
-  if (!open) return `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">${paidOut > 0.5 && !forOther && rest < 0.5 ? `שילמת ₪${paidOut}, תודה ולילה טוב` : paidOut > 0.5 ? `${forOther ? "שולמו" : "שילמת"} ₪${paidOut} עד עכשיו${rest >= 0.5 ? `, נשאר ₪${Math.round(rest)}` : ""}. אפשר לשלם עוד. <b class="pn-link">לחצו כאן</b>` : `בסוף הערב האפליקציה תחשב מי מעביר למי. <b>אפשר לשלם כבר עכשיו.</b> <b class="pn-link">לחצו כאן</b>`}</a></div>`;
+  const sug0 = payNowSuggest(g, pid, rest, payNowRecipients(g, pid));
+  const canPay = rest >= 0.5 && Object.keys(sug0.alloc).length > 0;   // nothing left to pay (or nobody to pay): no "אפשר לשלם", no link
+  if (!open) return !canPay
+    ? (paidOut > 0.5 ? `<div class="pn"><div class="pn-note">${forOther ? "שולמו" : "שילמת"} ₪${paidOut}${forOther ? "" : ", תודה ולילה טוב"}</div></div>` : "")
+    : `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">${paidOut > 0.5 ? `${forOther ? "שולמו" : "שילמת"} ₪${paidOut} עד עכשיו, נשאר ₪${Math.round(rest)}. אפשר לשלם עוד. <b class="pn-link">לחצו כאן</b>` : `בסוף הערב האפליקציה תחשב מי מעביר למי. <b>אפשר לשלם כבר עכשיו.</b> <b class="pn-link">לחצו כאן</b>`}</a></div>`;
   const recips = payNowRecipients(g, pid);
   const {alloc, left} = payNowSuggest(g, pid, rest, recips);
   delete pnLastList[key];
@@ -5531,7 +5535,7 @@ function payNowHtml(g, c, pid, rest, forOther){
   // on someone's behalf: the transfer they made is confirmed here ("אישור העברה"), as before
   const pendingRec = forOther ? recips.filter(r => (alloc[r.id] || 0) > 0).map(r => ({to: r.id, amt: alloc[r.id]})) : [];
   const headLink = pendingRec.length
-    ? `<a href="#" class="pn-link" data-pn-confirm-all="${pid}" data-pn-list='${esc(JSON.stringify(pendingRec))}'>${pendingRec.length > 1 ? "אישור העברות" : "אישור העברה"}</a><a href="#" class="pn-link" data-pn-toggle="${pid}" style="margin-inline-start:12px;">סגור</a>`
+    ? `<a href="#" class="pn-link" data-pn-confirm-all="${pid}" data-pn-list='${esc(JSON.stringify(pendingRec))}'>${pendingRec.length > 1 ? "אישור העברות" : "אישור העברה"}</a>`
     : `<a href="#" class="pn-link" data-pn-toggle="${pid}">סגור</a>`;
   return `<div class="pn pn-box"><div class="pn-head"><b>אפשר לשלם כבר עכשיו</b><span>${headLink}</span></div>
     <div class="pn-list">${rows || `<div class="pn-empty">אין כרגע למי להעביר</div>`}</div>
