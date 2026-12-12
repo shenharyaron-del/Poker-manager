@@ -2158,6 +2158,23 @@ html.theme-light .tr-note b{color:#9a5f12;}
 .player-screen-scroll .act-strip,.player-screen-scroll .tr-note{margin-bottom:16px;}
 .player-screen-scroll .pp-car{margin-bottom:12px;}   /* + the header block's own 4px */
 .player-screen-scroll .lv-frame{margin-top:0;margin-bottom:16px;}
+/* timeline of the entry and rebuys (a regular player while someone else is the treasurer) */
+.tl{position:relative;padding-inline-start:30px;margin:6px 0 4px;}
+.tl::before{content:"";position:absolute;inset-block:8px;inset-inline-start:11px;width:3px;background:var(--frame-c,var(--gold));opacity:.7;border-radius:2px;}
+.tn{position:relative;margin-bottom:12px;}
+.tn::before{content:"";position:absolute;inset-inline-start:-26px;top:6px;width:15px;height:15px;box-sizing:border-box;border-radius:50%;background:var(--card-b);border:3px solid var(--gold);}
+.tn.entry::before{background:var(--gold);}
+.tn .h{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;}
+.tn .h b{font-size:22px;font-variant-numeric:tabular-nums;}
+.tn .s{font-size:13px;color:var(--muted);}
+.tn.now .h b{color:var(--gold);}
+.tl-sum{display:flex;justify-content:space-between;align-items:baseline;border-top:1.5px dashed var(--frame-c,var(--gold));padding-top:8px;margin-top:2px;}
+.tl-big{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--text);}
+.tl-big small{font-size:18px;margin-inline-end:4px;}
+.tl-note{margin-top:8px;font-size:13px;color:var(--muted);text-align:center;}
+.tl-note b{color:var(--gold);}
+html.theme-light .tn.now .h b,html.theme-light .tl-note b{color:#9a5f12;}
+.player-screen-scroll:not(.ls-scroll) .lv-frame{margin-bottom:36px;}   /* the leave box sits a little above the bottom edge */
 .player-screen-scroll .night-recap{margin-top:0!important;}
 .rb-frame > legend{letter-spacing:.03em;}
 .rb-frame .rb-chips{margin:6px 0 4px;}
@@ -10726,7 +10743,7 @@ function renderPlayerScreen(gameId){
         ${cashedOutInfoHtml}
       </div>
       ${(cashedOut || armed || notStarted) ? "" : canHandleMoney(g) ? `<fieldset class="leave-frame rb-frame"><legend>ריביי${forName}</legend>${rebuyHtml}</fieldset>`
-        : `<div class="tr-note">הריביי אצל <b><bdi>${esc(tableShortName(g, gameTreasurer(g)))}</bdi></b> - ${playerIsFemale(g, c, gameTreasurer(g)) ? "גיזברית" : "גיזבר"} הערב</div>`}
+        : buyinTimelineHtml(g, c, myBuyins)}
       ${transfersFrameHtml}
       ${(cashedOut || (notStarted && !armed) || !canEndNightFor(g, pid)) ? "" : `<fieldset class="leave-frame lv-frame${armed?' lv-frame-top':''}">${leaveHtml}</fieldset>`}
       ${adminPlayerActions}
@@ -10742,6 +10759,24 @@ function renderPlayerScreen(gameId){
         false)}</div></fieldset>` : ""}
     </div>
   `;
+}
+
+// A regular player's screen while someone else is the treasurer: no rebuy buttons - the entry and
+// every rebuy as a timeline (running total at each point), the big total under it.
+function buyinTimelineHtml(g, c, buys){
+  const tr = gameTreasurer(g);
+  let run = 0;
+  const nodes = buys.map((b, i) => {
+    run = Math.round((run + (b.amount || 0)) * 100) / 100;
+    const cls = (i === 0 ? " entry" : "") + (i === buys.length - 1 && i > 0 ? " now" : "");
+    return `<div class="tn${cls}"><div class="h"><span>${i === 0 ? "כניסה" : "ריביי " + i}</span><b>₪${Math.round((b.amount || 0) * 100) / 100}</b></div><div class="s">${b.ts ? `<bdi>${fmtTime(b.ts)}</bdi> · ` : ""}מצטבר ₪${run}</div></div>`;
+  }).join("");
+  const total = Math.round(buys.reduce((t, b) => t + (b.amount || 0), 0) * 100) / 100;
+  return `<fieldset class="leave-frame rb-frame tl-frame"><legend>הערב שלי</legend>
+    <div class="tl">${nodes || `<div class="s">אין עדיין קניות</div>`}</div>
+    <div class="tl-sum"><span class="muted">סה"כ קניתי</span><span class="tl-big"><small>₪</small>${total}</span></div>
+    ${tr ? `<div class="tl-note">ריביי נרשם אצל <b><bdi>${esc(tableShortName(g, tr))}</bdi></b> - ${playerIsFemale(g, c, tr) ? "גיזברית" : "גיזבר"} הערב</div>` : ""}
+  </fieldset>`;
 }
 
 // A player's name in the player screen's tiles: just the first name, unless someone else
