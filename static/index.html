@@ -10384,6 +10384,9 @@ function renderPlayerScreen(gameId){
     } else if ((c.settlementDefault || "direct") === "direct" && profitForInfo < -0.5 && stillOpenForInfo > 0.5) {
       // paid more than the (fixed) loss: the difference comes back in the end-of-night settlement
       statusHtml = `<div style="font-size:17px;color:var(--muted);margin-top:10px;">${viewingOther ? "שולם" : "שילמת"} ₪${Math.round(stillOpenForInfo * 100) / 100} יותר מדי - ${viewingOther ? "יוחזרו" : "יוחזרו לך"} בחישוב של סוף הערב</div>`;
+    } else if ((c.settlementDefault || "direct") === "direct" && profitForInfo >= -0.5 && stillOpenForInfo > 0.5 && directPaidNet(g, pid) > 0.5) {
+      // paid earlier, came back and left with a profit: the earlier transfer comes back too
+      statusHtml = `<div style="font-size:17px;color:var(--text);margin-top:10px;text-align:center;">${viewingOther ? "יקבל" : "תקבל"} <b>₪${Math.round(stillOpenForInfo * 100) / 100}</b> בסוף הערב<br><span style="font-size:14px;color:var(--muted);">רווח ₪${Math.round(profitForInfo * 100) / 100} + ₪${Math.round(directPaidNet(g, pid) * 100) / 100} ${viewingOther ? "ששולמו" : "ששילמת"} קודם</span></div>`;
     } else if (g.closed) {
       statusHtml = `<div style="font-size:17px;color:var(--muted);margin-top:10px;">ממתין/ה שכולם יצאו מהשולחן</div>`;
     } else if (stillOpenForInfo >= -0.5) {
