@@ -10943,7 +10943,7 @@ function renderGameResultsScreen(gameId){
       const op = results.find(r => r.id === resultsOtherPid);
       const ol = txns.filter(t => t.from === resultsOtherPid || t.to === resultsOtherPid);
       otherHtml += `
-        <div class="res-hero" style="border-color:var(--card-b);">
+        <div class="res-hero" data-res-other-hero style="border-color:var(--card-b);">
           <div class="row-between"><b style="font-size:18px;">ההעברות של ${esc(firstName(op.name))}</b><button type="button" class="res-undo" data-result-pick-close>סגור ✕</button></div>
           ${ol.length ? ol.map(t => t.from === resultsOtherPid ? trRow(t, t.to, relName("ל", t.toName), false) : trRow(t, t.from, relName("מ", t.fromName), false)).join("") : `<div class="pay-hint">אין העברות</div>`}
         </div>`;
@@ -14387,8 +14387,11 @@ function attachHandlers(){
     queueResultPay({kind: "pay", gameId, id: uid(), from, to, amount, app: el.dataset.resultPayApp});
   }));
   app.querySelectorAll("[data-result-focus]").forEach(el => el.onclick = () => { resultsBarKey = el.dataset.resultFocus; render(); });
-  app.querySelectorAll("[data-result-pick-toggle]").forEach(el => el.onclick = () => { resultsPickOpen = !resultsPickOpen; render(); });
-  app.querySelectorAll("[data-result-pick]").forEach(el => el.onclick = () => { resultsOtherPid = el.dataset.resultPick; resultsPickOpen = false; render(); });
+  // the top area of this screen scrolls on its own (max-height) - what opens under the button has
+  // to be scrolled into view or it looks like nothing happened
+  const resShow = sel => setTimeout(() => { const e = app.querySelector(sel); if (e) e.scrollIntoView({block: "nearest"}); }, 30);
+  app.querySelectorAll("[data-result-pick-toggle]").forEach(el => el.onclick = () => { resultsPickOpen = !resultsPickOpen; render(); if (resultsPickOpen) resShow(".res-pick"); });
+  app.querySelectorAll("[data-result-pick]").forEach(el => el.onclick = () => { resultsOtherPid = el.dataset.resultPick; resultsPickOpen = false; render(); resShow("[data-res-other-hero]"); });
   app.querySelectorAll("[data-result-pick-close]").forEach(el => el.onclick = () => { resultsOtherPid = null; render(); });
   // undo a payment that was recorded by mistake (the money then counts as not moved)
   app.querySelectorAll("[data-result-undo]").forEach(el => el.onclick = async () => {
