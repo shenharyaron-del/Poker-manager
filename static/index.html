@@ -5505,7 +5505,7 @@ function payNowHtml(g, c, pid, rest, forOther){
   const key = g.id + ":" + pid;
   const open = payNowOpen.has(key);
   const paidOut = Math.round((g.playerPayments || []).filter(pp => pp.fromPlayerId === pid).reduce((t, pp) => t + (pp.amount || 0), 0) * 100) / 100;
-  if (!open) return `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">${paidOut > 0.5 && !forOther ? `שילמת ₪${paidOut}, תודה ולילה טוב` : paidOut > 0.5 ? `שולמו ₪${paidOut} עד עכשיו. אפשר לשלם עוד. <b class="pn-link">לחצו כאן</b>` : `בסוף הערב האפליקציה תחשב מי מעביר למי. <b>אפשר לשלם כבר עכשיו.</b> <b class="pn-link">לחצו כאן</b>`}</a></div>`;
+  if (!open) return `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">${paidOut > 0.5 && !forOther && rest < 0.5 ? `שילמת ₪${paidOut}, תודה ולילה טוב` : paidOut > 0.5 ? `${forOther ? "שולמו" : "שילמת"} ₪${paidOut} עד עכשיו${rest >= 0.5 ? `, נשאר ₪${Math.round(rest)}` : ""}. אפשר לשלם עוד. <b class="pn-link">לחצו כאן</b>` : `בסוף הערב האפליקציה תחשב מי מעביר למי. <b>אפשר לשלם כבר עכשיו.</b> <b class="pn-link">לחצו כאן</b>`}</a></div>`;
   const recips = payNowRecipients(g, pid);
   const {alloc, left} = payNowSuggest(g, pid, rest, recips);
   delete pnLastList[key];
