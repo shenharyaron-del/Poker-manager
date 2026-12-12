@@ -5531,8 +5531,11 @@ function payNowHtml(g, c, pid, rest, forOther){
     const reopenHtml = (!forOther && paidSum > 0 && lastAmt > 0 && amt <= 0) ? (noBit
       ? `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-copy-amount="${lastAmt}" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:14px;text-decoration:none;"><img src="/static/paybox-icon.png" style="height:14px;width:auto;display:block;"> שוב</a>`
       : `<a href="${esc(playerBitLink(g, r.id) || "bit://")}" class="btn btn-sm" data-copy-amount="${lastAmt}" style="background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:14px;text-decoration:none;"><img src="/static/bit-icon.png" style="height:14px;width:auto;display:block;"> שוב</a>`) : "";
-    return `<div class="pn-row">
-      <span class="pn-who"><bdi class="pn-nm">${esc(r.name)}</bdi>${meta}${ic}</span>
+    const who = `<span class="pn-who"><bdi class="pn-nm">${esc(r.name)}</bdi>${meta}${ic}</span>`;
+    // already paid this player and paying more: two rows - what was paid, and the new amount
+    if (paidSum > 0 && amt > 0) return `<div class="pn-row">${who}<div class="pn-act">${paidHtml}</div></div>
+    <div class="pn-row">${who}<div class="pn-act"><span class="pn-val">₪${amt}</span>${act}</div></div>`;
+    return `<div class="pn-row">${who}
       <div class="pn-act">${paidHtml}${reopenHtml}${amt > 0 ? `<span class="pn-val">₪${amt}</span>` : ""}${act}</div>
     </div>`;
   }).join("");
