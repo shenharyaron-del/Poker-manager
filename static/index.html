@@ -5531,7 +5531,7 @@ function payNowHtml(g, c, pid, rest, forOther){
   // on someone's behalf: the transfer they made is confirmed here ("אישור העברה"), as before
   const pendingRec = forOther ? recips.filter(r => (alloc[r.id] || 0) > 0).map(r => ({to: r.id, amt: alloc[r.id]})) : [];
   const headLink = pendingRec.length
-    ? `<a href="#" class="pn-link" data-pn-confirm-all="${pid}" data-pn-list='${esc(JSON.stringify(pendingRec))}'>${pendingRec.length > 1 ? "אישור העברות" : "אישור העברה"}</a><a href="#" class="pn-link" data-pn-toggle="${pid}" style="margin-inline-start:12px;">סגור</a>`
+    ? `<a href="#" class="pn-link" data-pn-confirm-all="${pid}" data-pn-list='${esc(JSON.stringify(pendingRec))}'>${pendingRec.length > 1 ? "אישור העברות" : "אישור העברה"}</a>`
     : `<a href="#" class="pn-link" data-pn-toggle="${pid}">סגור</a>`;
   return `<div class="pn pn-box"><div class="pn-head"><b>אפשר לשלם כבר עכשיו</b><span>${headLink}</span></div>
     <div class="pn-list">${rows || `<div class="pn-empty">אין כרגע למי להעביר</div>`}</div>
