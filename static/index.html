@@ -2160,9 +2160,9 @@ html.theme-light .tr-note b{color:#9a5f12;}
 .player-screen-scroll .lv-frame{margin-top:0;margin-bottom:16px;}
 /* timeline of the entry and rebuys (a regular player while someone else is the treasurer) */
 .tl{position:relative;padding-inline-start:30px;margin:6px 0 4px;}
-.tl::before{content:"";position:absolute;inset-block:8px;inset-inline-start:11px;width:3px;background:var(--frame-c,var(--gold));opacity:.7;border-radius:2px;}
+.tn:not(:last-child)::after{content:"";position:absolute;inset-inline-start:-20px;top:13px;height:calc(100% + 12px);width:3px;background:var(--frame-c,var(--gold));opacity:.7;}   /* the line only runs between dots */
 .tn{position:relative;margin-bottom:12px;}
-.tn::before{content:"";position:absolute;inset-inline-start:-26px;top:6px;width:15px;height:15px;box-sizing:border-box;border-radius:50%;background:var(--card-b);border:3px solid var(--gold);}
+.tn::before{content:"";position:absolute;inset-inline-start:-26px;top:6px;width:15px;height:15px;box-sizing:border-box;border-radius:50%;background:var(--card-b);border:3px solid var(--gold);z-index:1;}
 .tn.entry::before{background:var(--gold);}
 .tn .h{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;}
 .tn .h b{font-size:22px;font-variant-numeric:tabular-nums;}
@@ -10764,18 +10764,16 @@ function renderPlayerScreen(gameId){
 // A regular player's screen while someone else is the treasurer: no rebuy buttons - the entry and
 // every rebuy as a timeline (running total at each point), the big total under it.
 function buyinTimelineHtml(g, c, buys){
-  const tr = gameTreasurer(g);
   let run = 0;
   const nodes = buys.map((b, i) => {
     run = Math.round((run + (b.amount || 0)) * 100) / 100;
-    const cls = (i === 0 ? " entry" : "") + (i === buys.length - 1 && i > 0 ? " now" : "");
+    const cls = i === 0 ? " entry" : "";
     return `<div class="tn${cls}"><div class="h"><span>${i === 0 ? "כניסה" : "ריביי " + i}</span><b>₪${Math.round((b.amount || 0) * 100) / 100}</b></div><div class="s">${b.ts ? `<bdi>${fmtTime(b.ts)}</bdi> · ` : ""}מצטבר ₪${run}</div></div>`;
   }).join("");
   const total = Math.round(buys.reduce((t, b) => t + (b.amount || 0), 0) * 100) / 100;
   return `<fieldset class="leave-frame rb-frame tl-frame"><legend>הערב שלי</legend>
     <div class="tl">${nodes || `<div class="s">אין עדיין קניות</div>`}</div>
     <div class="tl-sum"><span class="muted">סה"כ קניתי</span><span class="tl-big"><small>₪</small>${total}</span></div>
-    ${tr ? `<div class="tl-note">ריביי נרשם אצל <b><bdi>${esc(tableShortName(g, tr))}</bdi></b> - ${playerIsFemale(g, c, tr) ? "גיזברית" : "גיזבר"} הערב</div>` : ""}
   </fieldset>`;
 }
 
