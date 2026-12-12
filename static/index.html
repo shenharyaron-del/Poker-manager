@@ -5477,9 +5477,9 @@ function payNowAlloc(rest, recips, sel, pending){
   return {alloc, left: Math.max(0, left)};
 }
 // Who to pay now, without asking: a ranked suggestion for `pid`'s `rest`.
-// Order: (last) bought in the last 15 minutes, then no saved Bit; before them, players who left
-// with a profit (the fewest transfers: biggest first), then players still at the table - fewest
-// rebuys first, and on a tie whoever's last buy-in is the oldest.
+// Order: players who left with a profit always first (the fewest transfers: biggest first); then
+// players still at the table - those who bought in the last 15 minutes last, then those with no
+// saved Bit, fewest rebuys first, and on a tie whoever's last buy-in is the oldest.
 function payNowSuggest(g, pid, rest, recips){
   const now = Date.now();
   const info = r => {
@@ -5488,9 +5488,8 @@ function payNowSuggest(g, pid, rest, recips){
     return {rebuys: Math.max(0, bs.length - 1), lastTs, recent: lastTs > 0 && now - lastTs < 15 * 60 * 1000, noBit: !playerBitLink(g, r.id)};
   };
   const cand = recips.map(r => ({r, ...info(r)})).filter(x => x.r.left ? x.r.toGet > 0.5 : true);
-  cand.sort((a, b) => (a.recent - b.recent) || (a.noBit - b.noBit)
-    || ((b.r.left ? 1 : 0) - (a.r.left ? 1 : 0))
-    || (a.r.left ? b.r.toGet - a.r.toGet : (a.rebuys - b.rebuys) || (a.lastTs - b.lastTs)));
+  cand.sort((a, b) => ((b.r.left ? 1 : 0) - (a.r.left ? 1 : 0))   // left with a profit: always first, whatever else
+    || (a.r.left ? b.r.toGet - a.r.toGet : (a.recent - b.recent) || (a.noBit - b.noBit) || (a.rebuys - b.rebuys) || (a.lastTs - b.lastTs)));
   const alloc = {};
   let left = Math.round(rest * 100) / 100;
   for (const x of cand) {
@@ -5535,8 +5534,13 @@ function payNowHtml(g, c, pid, rest, forOther){
     </div>`;
   }).join("");
   const summary = left >= 0.5 ? `נשארו ₪${Math.round(left)} שאין עדיין למי להעביר`
-    : forOther ? "ההעברה מוצעת לפי מי שיצא ברווח ולפי מי ששילם הכי פחות ריביי" : `פתיחת ביט / פייבוקס מסמנת "שולם" אוטומטית`;
-  return `<div class="pn pn-box"><div class="pn-head"><b>אפשר לשלם כבר עכשיו</b><a href="#" class="pn-link" data-pn-toggle="${pid}">סגור</a></div>
+    : forOther ? `אחרי שההעברה בוצעה לחצו "אישור העברה"` : `פתיחת ביט / פייבוקס מסמנת "שולם" אוטומטית`;
+  // on someone's behalf: the transfer they made is confirmed here ("אישור העברה"), as before
+  const pendingRec = forOther ? recips.filter(r => (alloc[r.id] || 0) > 0).map(r => ({to: r.id, amt: alloc[r.id]})) : [];
+  const headLink = pendingRec.length
+    ? `<a href="#" class="pn-link" data-pn-confirm-all="${pid}" data-pn-list='${esc(JSON.stringify(pendingRec))}'>${pendingRec.length > 1 ? "אישור העברות" : "אישור העברה"}</a><a href="#" class="pn-link" data-pn-toggle="${pid}" style="margin-inline-start:12px;">סגור</a>`
+    : `<a href="#" class="pn-link" data-pn-toggle="${pid}">סגור</a>`;
+  return `<div class="pn pn-box"><div class="pn-head"><b>אפשר לשלם כבר עכשיו</b><span>${headLink}</span></div>
     <div class="pn-list">${rows || `<div class="pn-empty">אין כרגע למי להעביר</div>`}</div>
     <div class="pn-sum">${summary}</div></div>`;
 }
