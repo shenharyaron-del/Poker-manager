@@ -2160,9 +2160,9 @@ html.theme-light .tr-note b{color:#9a5f12;}
 .player-screen-scroll .lv-frame{margin-top:0;margin-bottom:16px;}
 /* timeline of the entry and rebuys (a regular player while someone else is the treasurer) */
 .tl{position:relative;padding-inline-start:30px;margin:6px 0 4px;}
-.tl::before{content:"";position:absolute;inset-block:8px;inset-inline-start:11px;width:3px;background:var(--frame-c,var(--gold));opacity:.7;border-radius:2px;}
+.tn:not(:last-child)::after{content:"";position:absolute;inset-inline-start:-20px;top:13px;height:calc(100% + 12px);width:3px;background:var(--frame-c,var(--gold));opacity:.7;}   /* the line only runs between dots */
 .tn{position:relative;margin-bottom:12px;}
-.tn::before{content:"";position:absolute;inset-inline-start:-26px;top:6px;width:15px;height:15px;box-sizing:border-box;border-radius:50%;background:var(--card-b);border:3px solid var(--gold);}
+.tn::before{content:"";position:absolute;inset-inline-start:-26px;top:6px;width:15px;height:15px;box-sizing:border-box;border-radius:50%;background:var(--card-b);border:3px solid var(--gold);z-index:1;}
 .tn.entry::before{background:var(--gold);}
 .tn .h{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;}
 .tn .h b{font-size:22px;font-variant-numeric:tabular-nums;}
