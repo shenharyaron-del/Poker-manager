@@ -5476,55 +5476,71 @@ function payNowAlloc(rest, recips, sel, pending){
   });
   return {alloc, left: Math.max(0, left)};
 }
-// forOther: I cashed someone else out - I record the transfer they made (no payment app here).
+// Who to pay now, without asking: a ranked suggestion for `pid`'s `rest`.
+// Order: players who left with a profit always first (the fewest transfers: biggest first); then
+// players still at the table - those who bought in the last 15 minutes last, then those with no
+// saved Bit, fewest rebuys first, and on a tie whoever's last buy-in is the oldest.
+function payNowSuggest(g, pid, rest, recips){
+  const now = Date.now();
+  const info = r => {
+    const bs = (g.buyins || []).filter(b => b.playerId === r.id);
+    const lastTs = bs.reduce((m, b) => Math.max(m, b.ts || 0), 0);
+    return {rebuys: Math.max(0, bs.length - 1), lastTs, recent: lastTs > 0 && now - lastTs < 15 * 60 * 1000, noBit: !playerBitLink(g, r.id)};
+  };
+  const cand = recips.map(r => ({r, ...info(r)})).filter(x => x.r.left ? x.r.toGet > 0.5 : true);
+  cand.sort((a, b) => ((b.r.left ? 1 : 0) - (a.r.left ? 1 : 0))   // left with a profit: always first, whatever else
+    || (a.r.left ? b.r.toGet - a.r.toGet : (a.recent - b.recent) || (a.noBit - b.noBit) || (a.rebuys - b.rebuys) || (a.lastTs - b.lastTs)));
+  const alloc = {};
+  let left = Math.round(rest * 100) / 100;
+  for (const x of cand) {
+    if (left < 0.5) break;
+    const a = x.r.left ? Math.min(left, x.r.toGet) : left;   // a player still playing takes whatever is left
+    alloc[x.r.id] = Math.round(a * 100) / 100;
+    left = Math.round((left - a) * 100) / 100;
+  }
+  return {alloc, left: Math.max(0, left), order: cand.map(x => x.r.id)};
+}
+// forOther: I cashed someone else out - the list is only shown (they pay from their own phone).
 function payNowHtml(g, c, pid, rest, forOther){
   const key = g.id + ":" + pid;
   const open = payNowOpen.has(key);
   const paidOut = Math.round((g.playerPayments || []).filter(pp => pp.fromPlayerId === pid).reduce((t, pp) => t + (pp.amount || 0), 0) * 100) / 100;
-  if (!open) return `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">${paidOut > 0.5 && !forOther ? `שילמת ₪${paidOut}, תודה ולילה טוב` : paidOut > 0.5 ? `נרשמו ₪${paidOut} עד עכשיו. לרשום עוד העברה? <b class="pn-link">לחצו כאן</b>` : `בסוף הערב האפליקציה תחשב מי מעביר למי. <b>${forOther ? "רוצים לרשום העברה שכבר בוצעה?" : "אפשר גם לשלם כבר עכשיו."}</b> <b class="pn-link">לחצו כאן</b>`}</a></div>`;
-  const sel = payNowSel[key] || (payNowSel[key] = {});
-  const pending = payNowPending[key] || (payNowPending[key] = {});
+  if (!open) return `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">${paidOut > 0.5 && !forOther ? `שילמת ₪${paidOut}, תודה ולילה טוב` : paidOut > 0.5 ? `שולמו ₪${paidOut} עד עכשיו. אפשר לשלם עוד. <b class="pn-link">לחצו כאן</b>` : `בסוף הערב האפליקציה תחשב מי מעביר למי. <b>אפשר לשלם כבר עכשיו.</b> <b class="pn-link">לחצו כאן</b>`}</a></div>`;
   const recips = payNowRecipients(g, pid);
-  const {alloc, left} = payNowAlloc(rest, recips, sel, pending);
+  const {alloc, left} = payNowSuggest(g, pid, rest, recips);
+  delete pnLastList[key];
   const btnSt = "background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:15px;";
-  const rows = recips.map(r => {
-    const on = !!sel[r.id], isPend = r.id in pending, amt = alloc[r.id] || 0;
+  const shown = recips.filter(r => (alloc[r.id] || 0) > 0 || (g.playerPayments || []).some(pp => pp.fromPlayerId === pid && pp.toPlayerId === r.id))
+    .sort((a, b) => ((alloc[b.id] || 0) > 0) - ((alloc[a.id] || 0) > 0));
+  const rows = shown.map(r => {
+    const amt = alloc[r.id] || 0;
     const fem = playerIsFemale(g, c, r.id);
     const meta = r.left ? `<span class="pn-meta">(${fem ? "יצאה" : "יצא"} ₪${Math.round(r.won != null ? r.won : r.toGet)})</span>` : "";
     const ic = playerBitLink(g, r.id) ? bitTapIcon(15) : playerNoBit(g, r.id) ? payboxNameIcon(15) : "";
-    const disabled = isPend || (!on && left < 0.5) || (r.left && r.toGet < 0.5);
     const noBit = playerNoBit(g, r.id);
-    let act = "";
-    if (on && forOther) act = "";
-    else if (on) act = isPend
-      ? `<button type="button" class="btn btn-primary btn-sm" style="padding:4px 10px;font-size:15px;" data-pn-confirm="${r.id}" data-pn-pid="${pid}">שולם ✓</button>`
-      : amt > 0 ? (noBit
-        ? `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue pn-pb" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:15px;text-decoration:none;" data-pn-pay="${r.id}" data-pn-pid="${pid}" data-amt="${amt}"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</a>`
-        : `<a href="${esc(playerBitLink(g, r.id) || "bit://")}" class="btn btn-sm" style="${btnSt}text-decoration:none;" data-pn-pay="${r.id}" data-pn-pid="${pid}" data-amt="${amt}">${playerBitLink(g, r.id) ? bitTapIcon(16) : `<img src="/static/bit-icon.png" style="height:16px;width:auto;display:block;">`} ביט</a>`) : "";
+    const act = (forOther || amt <= 0) ? "" : (noBit
+      ? `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue pn-pb" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:15px;text-decoration:none;" data-pn-pay="${r.id}" data-pn-pid="${pid}" data-amt="${amt}"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</a>`
+      : `<a href="${esc(playerBitLink(g, r.id) || "bit://")}" class="btn btn-sm" style="${btnSt}text-decoration:none;" data-pn-pay="${r.id}" data-pn-pid="${pid}" data-amt="${amt}">${playerBitLink(g, r.id) ? bitTapIcon(16) : `<img src="/static/bit-icon.png" style="height:16px;width:auto;display:block;">`} ביט</a>`);
     const paidRows = (g.playerPayments || []).filter(pp => pp.fromPlayerId === pid && pp.toPlayerId === r.id);
     const paidSum = Math.round(paidRows.reduce((t, pp) => t + (pp.amount || 0), 0) * 100) / 100;
     const paidHtml = paidSum > 0 ? `<span class="pn-paid">שולם ₪${paidSum} ✓</span><button type="button" class="res-undo" data-pn-undo="${paidRows[paidRows.length - 1].id}" data-amount="${paidSum}">בטל רישום</button>` : "";
-    // already paid (own screen): the app can be opened again without recording it a second time
     const lastAmt = paidRows.length ? paidRows[paidRows.length - 1].amount : 0;
-    const reopenHtml = (!forOther && paidSum > 0 && lastAmt > 0) ? (noBit
+    const reopenHtml = (!forOther && paidSum > 0 && lastAmt > 0 && amt <= 0) ? (noBit
       ? `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-copy-amount="${lastAmt}" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:14px;text-decoration:none;"><img src="/static/paybox-icon.png" style="height:14px;width:auto;display:block;"> שוב</a>`
       : `<a href="${esc(playerBitLink(g, r.id) || "bit://")}" class="btn btn-sm" data-copy-amount="${lastAmt}" style="background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:14px;text-decoration:none;"><img src="/static/bit-icon.png" style="height:14px;width:auto;display:block;"> שוב</a>`) : "";
-    return `<div class="pn-row${disabled && !isPend && !paidSum ? " off" : ""}">
-      <input type="checkbox" id="pn-${r.id}" data-pn-sel="${r.id}" data-pn-pid="${pid}" ${on || (r.left && r.toGet < 0.5 && paidSum > 0) ? "checked" : ""} ${disabled ? "disabled" : ""} aria-label="${esc(r.name)}">
-      <label for="pn-${r.id}" class="pn-who"><bdi class="pn-nm">${esc(r.name)}</bdi>${meta}${ic}</label>
-      ${paidHtml}${reopenHtml}${on ? `<span class="pn-val">₪${amt}</span>` : ""}${act}
+    return `<div class="pn-row">
+      <span class="pn-who"><bdi class="pn-nm">${esc(r.name)}</bdi>${meta}${ic}</span>
+      ${paidHtml}${reopenHtml}${amt > 0 ? `<span class="pn-val">₪${amt}</span>` : ""}${act}
     </div>`;
   }).join("");
-  const total = Math.round(rest * 100) / 100;
-  const summary = left < 0.5 ? (forOther ? `הכול הוקצה · לחצו "אישור העברה" כדי לשמור` : `הכול הוקצה · פתיחת ביט / פייבוקס מסמנת "שולם" אוטומטית`)
-    : `נשאר ₪${Math.round(left)} מתוך ₪${Math.round(total)} - בחרו עוד שחקן`;
-  // forOther: ticking is enough - "אישור העברה/העברות" up top records every ticked transfer at once
-  const pendingRec = forOther ? recips.filter(r => sel[r.id] && (alloc[r.id] || 0) > 0).map(r => ({to: r.id, amt: alloc[r.id]})) : [];
-  if (forOther) pnLastList[key] = pendingRec; else delete pnLastList[key];
+  const summary = left >= 0.5 ? `נשארו ₪${Math.round(left)} שאין עדיין למי להעביר`
+    : forOther ? `אחרי שההעברה בוצעה לחצו "אישור העברה"` : `פתיחת ביט / פייבוקס מסמנת "שולם" אוטומטית`;
+  // on someone's behalf: the transfer they made is confirmed here ("אישור העברה"), as before
+  const pendingRec = forOther ? recips.filter(r => (alloc[r.id] || 0) > 0).map(r => ({to: r.id, amt: alloc[r.id]})) : [];
   const headLink = pendingRec.length
-    ? `<a href="#" class="pn-link" data-pn-confirm-all="${pid}" data-pn-list='${esc(JSON.stringify(pendingRec))}'>${pendingRec.length > 1 ? "אישור העברות" : "אישור העברה"}</a>`
+    ? `<a href="#" class="pn-link" data-pn-confirm-all="${pid}" data-pn-list='${esc(JSON.stringify(pendingRec))}'>${pendingRec.length > 1 ? "אישור העברות" : "אישור העברה"}</a><a href="#" class="pn-link" data-pn-toggle="${pid}" style="margin-inline-start:12px;">סגור</a>`
     : `<a href="#" class="pn-link" data-pn-toggle="${pid}">סגור</a>`;
-  return `<div class="pn pn-box"><div class="pn-head"><b>למי להעביר?</b>${headLink}</div>
+  return `<div class="pn pn-box"><div class="pn-head"><b>אפשר לשלם כבר עכשיו</b><span>${headLink}</span></div>
     <div class="pn-list">${rows || `<div class="pn-empty">אין כרגע למי להעביר</div>`}</div>
     <div class="pn-sum">${summary}</div></div>`;
 }
