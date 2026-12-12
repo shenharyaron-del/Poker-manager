@@ -1313,11 +1313,14 @@ html:not(.theme-light) .res-card{background:var(--card);}
 .pn-box{border:2px solid var(--gold);border-radius:14px;padding:6px 12px 10px;}
 .pn-head{display:flex;align-items:center;justify-content:space-between;min-height:40px;font-size:17px;}
 .pn-list{margin-top:4px;border-top:1px solid color-mix(in srgb, var(--text) 30%, transparent);}
-.pn-row{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid color-mix(in srgb, var(--text) 30%, transparent);}
+.pn-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:52px;padding:6px 0;border-bottom:1px solid color-mix(in srgb, var(--text) 30%, transparent);}
 .pn-row:last-child{border-bottom:0;}
 .pn-row.off{opacity:.45;}
 .pn-row input[type=checkbox]{width:22px;height:22px;accent-color:var(--gold);margin:0;flex:none;}
-.pn-who{flex:1;min-width:0;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;}
+.pn-act{flex:1 1 100%;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.pn-act:empty{display:none;}
+.pn-act .pn-val{margin-inline-start:auto;}
+.pn-who{flex:1 1 100%;min-width:0;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;}
 .pn-nm{font-size:16px;font-weight:500;overflow:hidden;text-overflow:ellipsis;}
 .pn-meta{font-size:12px;color:var(--muted);}
 .pn-val{font-weight:800;font-size:17px;color:var(--gold);min-width:52px;text-align:left;flex:none;}
@@ -5523,14 +5526,14 @@ function payNowHtml(g, c, pid, rest, forOther){
       : `<a href="${esc(playerBitLink(g, r.id) || "bit://")}" class="btn btn-sm" style="${btnSt}text-decoration:none;" data-pn-pay="${r.id}" data-pn-pid="${pid}" data-amt="${amt}">${playerBitLink(g, r.id) ? bitTapIcon(16) : `<img src="/static/bit-icon.png" style="height:16px;width:auto;display:block;">`} ביט</a>`);
     const paidRows = (g.playerPayments || []).filter(pp => pp.fromPlayerId === pid && pp.toPlayerId === r.id);
     const paidSum = Math.round(paidRows.reduce((t, pp) => t + (pp.amount || 0), 0) * 100) / 100;
-    const paidHtml = paidSum > 0 ? `<span class="pn-paid">שולם ₪${paidSum} ✓</span><button type="button" class="res-undo" data-pn-undo="${paidRows[paidRows.length - 1].id}" data-amount="${paidSum}">בטל רישום</button>` : "";
+    const paidHtml = paidSum > 0 ? `<span class="pn-paid">שולם ₪${paidSum} ✓</span><button type="button" class="res-undo" data-pn-undo="${paidRows[paidRows.length - 1].id}" data-amount="${paidSum}">בטל תשלום</button>` : "";
     const lastAmt = paidRows.length ? paidRows[paidRows.length - 1].amount : 0;
     const reopenHtml = (!forOther && paidSum > 0 && lastAmt > 0 && amt <= 0) ? (noBit
       ? `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-copy-amount="${lastAmt}" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:14px;text-decoration:none;"><img src="/static/paybox-icon.png" style="height:14px;width:auto;display:block;"> שוב</a>`
       : `<a href="${esc(playerBitLink(g, r.id) || "bit://")}" class="btn btn-sm" data-copy-amount="${lastAmt}" style="background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:14px;text-decoration:none;"><img src="/static/bit-icon.png" style="height:14px;width:auto;display:block;"> שוב</a>`) : "";
     return `<div class="pn-row">
       <span class="pn-who"><bdi class="pn-nm">${esc(r.name)}</bdi>${meta}${ic}</span>
-      ${paidHtml}${reopenHtml}${amt > 0 ? `<span class="pn-val">₪${amt}</span>` : ""}${act}
+      <div class="pn-act">${paidHtml}${reopenHtml}${amt > 0 ? `<span class="pn-val">₪${amt}</span>` : ""}${act}</div>
     </div>`;
   }).join("");
   const summary = left >= 0.5 ? `נשארו ₪${Math.round(left)} שאין עדיין למי להעביר`
