@@ -1206,7 +1206,11 @@ html.theme-light .tp-row{border-color:var(--card-b)!important;}
 .cc-ico svg{width:30px;height:22px;display:block;}
 .cc-ico.ver{position:relative}
 .cc-ico.ver::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13l6 6L21 5' stroke='%23fff' stroke-width='8'/%3E%3Cpath d='M3 13l6 6L21 5' stroke='%2316a34a' stroke-width='4'/%3E%3C/svg%3E") center/22px 22px no-repeat;pointer-events:none}
-.cc-quick-ok{background:linear-gradient(180deg,#fde68a 0%,#f2c14e 45%,#c8922a 100%);color:#2a1d05;border:1px solid rgba(0,0,0,.25);border-radius:8px;font-size:12px;font-weight:700;padding:1px 8px;margin-left:6px;cursor:pointer;vertical-align:middle;}
+.cc-av{position:absolute;z-index:5;top:-3px;inset-inline-start:calc(50% - var(--pp-av,46px) / 2 - 12px);margin:0;padding:1px 2px;background:#fff;border-radius:8px;box-shadow:0 0 0 1.5px var(--gold),0 1px 4px rgba(0,0,0,.35);filter:none!important;opacity:1!important;}
+.cc-av svg{width:24px;height:18px;}
+.cc-av.ver::after{background-size:16px 16px;}
+.pp-me-card{position:relative;}
+.pp-me-card .cc-av{top:-8px;inset-inline-start:6px;}
 .cc-ico.off svg{filter:grayscale(1);opacity:.55;}
 .cc-line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;font-size:17px;}
 .cc-status{text-align:center;font-weight:800;font-size:17px;margin:8px 0 4px;min-height:24px;}
@@ -10159,16 +10163,10 @@ let playerViewTarget = null;
 // for their cash-out); grey when they weren't. A tap opens that count (see the "chipCount" window).
 const CC_OK = "_ok";   // marker kept inside chipCounts: the count was checked and approved
 const CHIPS_ICON_SVG = `<svg viewBox="0 0 30 22" aria-hidden="true"><g stroke="#fff" stroke-width="1.2"><circle cx="9" cy="13" r="7.4" fill="#d62839"/><circle cx="21" cy="13" r="7.4" fill="#2563eb"/><circle cx="15" cy="8.5" r="7.4" fill="#16a34a"/></g><g fill="none" stroke="#fff" stroke-width="1.1" stroke-dasharray="2 2.2" opacity=".85"><circle cx="9" cy="13" r="4.4"/><circle cx="21" cy="13" r="4.4"/><circle cx="15" cy="8.5" r="4.4"/></g></svg>`;
-function chipsIconHtml(g, pid){
+// tag "span" + cls "cc-av": the small icon on a player's picture (inside another button)
+function chipsIconHtml(g, pid, cls = "", tag = "button"){
   const co = (g.cashouts || {})[pid], counted = !!(co && co.chipCounts && Object.keys(co.chipCounts).some(k => k !== CC_OK)), verified = !!(co && co.chipCounts && co.chipCounts[CC_OK]);
-  return `<button type="button" class="cc-ico${counted ? "" : " off"}${verified ? " ver" : ""}" data-cc-open="${esc(pid)}" data-cc-game="${esc(g.id)}" title="${counted ? "ספירת ז'יטונים" : "לא נספר לפי ז'יטונים - הקלדה לבדיקה"}" aria-label="ספירת ז'יטונים">${CHIPS_ICON_SVG}</button>`;
-}
-// Small "אישור" button beside the chips icon (the treasurer only, until the count is approved):
-// approves the amount that left the table in one tap - same as "אישור הספירה" in the count window.
-function chipsQuickOkHtml(g, pid){
-  const co = (g.cashouts || {})[pid];
-  if (!co || !(co.amount > 0) || (co.chipCounts && co.chipCounts[CC_OK]) || !iAmTreasurer(g) || gameLocked(g)) return "";
-  return `<button type="button" class="cc-quick-ok" data-cc-quick-ok="${esc(pid)}" data-cc-game="${esc(g.id)}">אישור</button>`;
+  return `<${tag}${tag === "button" ? ' type="button"' : ' role="button"'} class="cc-ico${counted ? "" : " off"}${verified ? " ver" : ""}${cls ? " " + cls : ""}" data-cc-open="${esc(pid)}" data-cc-game="${esc(g.id)}" title="${counted ? "ספירת ז'יטונים" : "לא נספר לפי ז'יטונים - הקלדה לבדיקה"}" aria-label="ספירת ז'יטונים">${CHIPS_ICON_SVG}</${tag}>`;
 }
 // Counts by chip type worth keeping: whole counts of the club's own chips that add up to the
 // amount being saved (if the amount was typed over them, they no longer describe it).
@@ -10330,7 +10328,7 @@ function renderPlayerScreen(gameId){
       ${viewingOther && p ? `<div class="co-who"><bdi>${esc(p.name)}</bdi></div>` : ""}
       <div class="co-lines">
         <div>קניה: ${Math.round(buyinTotal)} שח${canFixBuyins(g, pid) ? `<button type="button" class="co-edit-pen" data-fix-buyins="${pid}" title="תיקון סכום הקנייה" aria-label="תיקון סכום הקנייה">✎</button>` : ""}</div>
-        ${editing ? "" : `<div>${finalChipsForInfo > 0 ? chipsQuickOkHtml(g, pid) + chipsIconHtml(g, pid) + " " : ""}ז'יטונים בסוף הערב: ${Math.round(finalChipsForInfo)} שח${canEndNightFor(g, pid) && !gameLocked(g) ? ` <button type="button" class="co-edit-pen" data-co-edit="${pid}" title="עדכון סכום היציאה" aria-label="עדכון סכום היציאה">✎</button>` : ""}</div>`}
+        ${editing ? "" : `<div>${finalChipsForInfo > 0 ? "" : ""}ז'יטונים בסוף הערב: ${Math.round(finalChipsForInfo)} שח${canEndNightFor(g, pid) && !gameLocked(g) ? ` <button type="button" class="co-edit-pen" data-co-edit="${pid}" title="עדכון סכום היציאה" aria-label="עדכון סכום היציאה">✎</button>` : ""}</div>`}
       </div>
       ${editing ? editFrame + shownProfitLine : shownProfitLine}
     `;
@@ -10638,10 +10636,10 @@ function renderPlayerScreen(gameId){
       // I've left the table myself: my card stays, faded like the tiles of the others who left
       // ("הסתר שיצאו" doesn't hide it), and can't be picked - the strip's "חזרה אליי" still
       // leads back to my screen
-      if (mineOut) return `<button type="button" class="pp-me-card out" data-pp-back-me dir="rtl" title="מעבר למסך שלי">${meAv(myPlayerId)}<span class="pp-me-txt"><span class="pp-me-name"><bdi>${esc(me.name)}</bdi></span></span></button>`;
+      if (mineOut) return `<button type="button" class="pp-me-card out" data-pp-back-me dir="rtl" title="מעבר למסך שלי">${(g.cashouts || {})[myPlayerId] ? chipsIconHtml(g, myPlayerId, "cc-av", "span") : ""}${meAv(myPlayerId)}<span class="pp-me-txt"><span class="pp-me-name"><bdi>${esc(me.name)}</bdi></span></span></button>`;
       return `<button type="button" class="pp-me-card" data-pp-back-me dir="rtl" title="חזרה למסך שלי">${meAv(myPlayerId)}<span class="pp-me-txt"><span class="pp-me-name"><bdi>${esc(me.name)}</bdi></span>${mineOut ? "" : `<span class="pp-total" data-player-total>₪${myTotal}</span>`}</span></button>`;
     }
-    return `<div class="pp-me-card${canActForOthers(g) && !notStarted ? " sel" : ""}${cashedOut ? " gone" : ""}" dir="rtl">${meAv(pid)}<span class="pp-me-txt"><span class="pp-me-name"${font ? ` style="font-size:${Math.min(font + 3, 23)}px;"` : ''}><bdi>${esc(nm)}</bdi>${cashedOut && !selfReturn ? ' · יצא' : ''}</span>${cashedOut ? (selfReturn ? `<button type="button" class="pp-self-return" data-self-return="${pid}">${RETURN_ICON}<span class="ret-txt">חזור למשחק</span></button>`
+    return `<div class="pp-me-card${canActForOthers(g) && !notStarted ? " sel" : ""}${cashedOut ? " gone" : ""}" dir="rtl">${cashedOut && (g.cashouts || {})[pid] ? chipsIconHtml(g, pid, "cc-av", "span") : ""}${meAv(pid)}<span class="pp-me-txt"><span class="pp-me-name"${font ? ` style="font-size:${Math.min(font + 3, 23)}px;"` : ''}><bdi>${esc(nm)}</bdi>${cashedOut && !selfReturn ? ' · יצא' : ''}</span>${cashedOut ? (selfReturn ? `<button type="button" class="pp-self-return" data-self-return="${pid}">${RETURN_ICON}<span class="ret-txt">חזור למשחק</span></button>`
       : (viewingOther && (gameTreasurer(g) ? iAmTreasurer(g) : isAdminView)) ? `<button type="button" class="pp-self-return" data-admin-return-to-game="${pid}">${RETURN_ICON}<span class="ret-txt">החזר למשחק</span></button>` : "") : `<span class="pp-total" data-player-total>₪${buyinTotal}</span>`}</span></div>`;
   })();
   // Tiles above the name: everyone who entered tonight, in order, then a "הזמן שחקן" tile
@@ -11362,6 +11360,7 @@ function playersCarouselHtml(key, g, c, ids, {onId = null, meId = null, attr, un
     const photo = (rp && getPlayerPhoto(rp)) || "/static/logo-watermark.png";
     return `<button type="button" class="pp-ci${id === onId ? " on" : ""}${id === meId ? " me" : ""}${out ? " out" : ""}" ${attr}="${id}">${id === gameTreasurer(g) ? TREASURER_TAG : ""}
       <span class="pp-ci-av" style="background-image:url('${photo}')">${nBuys > 1 ? `<span class="pp-ci-rb" data-rb="${Math.min(nBuys - 1, 6)}" title="${nBuys - 1} ריביי">${nBuys - 1}</span>` : ""}</span>
+      ${out && (g.cashouts || {})[id] ? chipsIconHtml(g, id, "cc-av", "span") : ""}
       <bdi class="pp-ci-name">${esc(tableShortName(g, id))}</bdi>${under ? under(id) : ""}</button>`;
   };
   const items = rowIds.map(itemHtml).join("");
@@ -15199,18 +15198,6 @@ function attachHandlers(){
   app.querySelectorAll("[data-cc-open]").forEach(el => el.onclick = (e) => {
     e.preventDefault(); e.stopPropagation();
     openModal({type: "chipCount", gameId: el.dataset.ccGame || nav.gameId, playerId: el.dataset.ccOpen, back: modal && modal.type === "potFix" ? modal : null});
-  });
-  app.querySelectorAll("[data-cc-quick-ok]").forEach(el => el.onclick = async (e) => {
-    e.preventDefault(); e.stopPropagation();
-    const gameId = el.dataset.ccGame || nav.gameId, pid = el.dataset.ccQuickOk;
-    el.disabled = true;
-    try {
-      const co = (getGame(gameId).cashouts || {})[pid]; if (!co) return;
-      const counts = {...(co.chipCounts || {}), [CC_OK]: 1}, ts = co.ts;
-      if (USE_RELATIONAL_API) { await v2SetCashout(gameId, pid, co.amount, co.arrangedWith || [], undefined, counts); const cur = getGame(gameId).cashouts[pid]; if (cur) cur.ts = ts; }
-      else await mutateAndSave(() => { const cur = getGame(gameId).cashouts[pid]; if (cur) cur.chipCounts = counts; });
-      render();
-    } catch(err) { showAlert(err && err.status === 423 ? "הערב נעול - צריך לפתוח אותו לעריכה קודם." : "האישור נכשל - בדקו את החיבור לאינטרנט ונסו שוב."); el.disabled = false; }
   });
   if (modal && modal.type === "chipCount") {
     const gameId = modal.gameId, pid = modal.playerId;
