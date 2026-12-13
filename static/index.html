@@ -1206,11 +1206,11 @@ html.theme-light .tp-row{border-color:var(--card-b)!important;}
 .cc-ico svg{width:30px;height:22px;display:block;}
 .cc-ico.ver{position:relative}
 .cc-ico.ver::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13l6 6L21 5' stroke='%23fff' stroke-width='8'/%3E%3Cpath d='M3 13l6 6L21 5' stroke='%2316a34a' stroke-width='4'/%3E%3C/svg%3E") center/22px 22px no-repeat;pointer-events:none}
-.cc-av{position:absolute;z-index:5;top:-3px;inset-inline-start:calc(50% - var(--pp-av,46px) / 2 - 12px);margin:0;padding:1px 2px;background:#fff;border-radius:8px;box-shadow:0 0 0 1.5px var(--gold),0 1px 4px rgba(0,0,0,.35);filter:none!important;opacity:1!important;}
-.cc-av svg{width:24px;height:18px;}
+.cc-av{position:absolute;z-index:5;top:-9px;inset-inline-start:-11px;margin:0;}   /* the corner opposite the rebuy badge, no frame */
+.cc-av svg{width:24px;height:18px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));}
 .cc-av.ver::after{background-size:16px 16px;}
-.pp-me-card{position:relative;}
-.pp-me-card .cc-av{top:-8px;inset-inline-start:6px;}
+/* a player who left: the picture is grayed and faded without a filter, so the icon on it keeps its colors */
+.pp-ci.out .pp-ci-av,.pp-car .pp-me-card.out .pp-me-av,fieldset.pp-car .pp-me-card.gone .pp-me-av{filter:none;opacity:1;background-color:#8a8a8a;background-blend-mode:luminosity;box-shadow:inset 0 0 0 100px rgba(255,255,255,.4),0 2px 6px rgba(0,0,0,.35);}
 .cc-ico.off svg{filter:grayscale(1);opacity:.55;}
 .cc-line{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;font-size:17px;}
 .cc-status{text-align:center;font-weight:800;font-size:17px;margin:8px 0 4px;min-height:24px;}
@@ -10629,17 +10629,17 @@ function renderPlayerScreen(gameId){
       const rp = (c.roster || []).find(r => r.id === id);
       const photo = rp && getPlayerPhoto(rp);
       const nb = (g.buyins || []).filter(bi => bi.playerId === id).length;
-      return `<span class="pp-me-av" style="${photo ? `background-image:url('${photo}');` : `background:url('/static/logo-watermark.png') center/112% no-repeat,linear-gradient(135deg,#46566f,#14213a);`}">${nb > 1 ? `<span class="pp-ci-rb" data-rb="${Math.min(nb - 1, 6)}" title="${nb - 1} ריביי">${nb - 1}</span>` : ""}</span>`;
+      return `<span class="pp-me-av" style="${photo ? `background-image:url('${photo}');` : `background:url('/static/logo-watermark.png') center/112% no-repeat,linear-gradient(135deg,#46566f,#14213a);`}">${nb > 1 ? `<span class="pp-ci-rb" data-rb="${Math.min(nb - 1, 6)}" title="${nb - 1} ריביי">${nb - 1}</span>` : ""}${(g.cashouts || {})[id] ? chipsIconHtml(g, id, "cc-av", "span") : ""}</span>`;
     };
     if (viewingOther && me && !soloPick) {
       // framed with "הקש לחזור אליך" on its border, so it's clear how to get back
       // I've left the table myself: my card stays, faded like the tiles of the others who left
       // ("הסתר שיצאו" doesn't hide it), and can't be picked - the strip's "חזרה אליי" still
       // leads back to my screen
-      if (mineOut) return `<button type="button" class="pp-me-card out" data-pp-back-me dir="rtl" title="מעבר למסך שלי">${(g.cashouts || {})[myPlayerId] ? chipsIconHtml(g, myPlayerId, "cc-av", "span") : ""}${meAv(myPlayerId)}<span class="pp-me-txt"><span class="pp-me-name"><bdi>${esc(me.name)}</bdi></span></span></button>`;
+      if (mineOut) return `<button type="button" class="pp-me-card out" data-pp-back-me dir="rtl" title="מעבר למסך שלי">${meAv(myPlayerId)}<span class="pp-me-txt"><span class="pp-me-name"><bdi>${esc(me.name)}</bdi></span></span></button>`;
       return `<button type="button" class="pp-me-card" data-pp-back-me dir="rtl" title="חזרה למסך שלי">${meAv(myPlayerId)}<span class="pp-me-txt"><span class="pp-me-name"><bdi>${esc(me.name)}</bdi></span>${mineOut ? "" : `<span class="pp-total" data-player-total>₪${myTotal}</span>`}</span></button>`;
     }
-    return `<div class="pp-me-card${canActForOthers(g) && !notStarted ? " sel" : ""}${cashedOut ? " gone" : ""}" dir="rtl">${cashedOut && (g.cashouts || {})[pid] ? chipsIconHtml(g, pid, "cc-av", "span") : ""}${meAv(pid)}<span class="pp-me-txt"><span class="pp-me-name"${font ? ` style="font-size:${Math.min(font + 3, 23)}px;"` : ''}><bdi>${esc(nm)}</bdi>${cashedOut && !selfReturn ? ' · יצא' : ''}</span>${cashedOut ? (selfReturn ? `<button type="button" class="pp-self-return" data-self-return="${pid}">${RETURN_ICON}<span class="ret-txt">חזור למשחק</span></button>`
+    return `<div class="pp-me-card${canActForOthers(g) && !notStarted ? " sel" : ""}${cashedOut ? " gone" : ""}" dir="rtl">${meAv(pid)}<span class="pp-me-txt"><span class="pp-me-name"${font ? ` style="font-size:${Math.min(font + 3, 23)}px;"` : ''}><bdi>${esc(nm)}</bdi>${cashedOut && !selfReturn ? ' · יצא' : ''}</span>${cashedOut ? (selfReturn ? `<button type="button" class="pp-self-return" data-self-return="${pid}">${RETURN_ICON}<span class="ret-txt">חזור למשחק</span></button>`
       : (viewingOther && (gameTreasurer(g) ? iAmTreasurer(g) : isAdminView)) ? `<button type="button" class="pp-self-return" data-admin-return-to-game="${pid}">${RETURN_ICON}<span class="ret-txt">החזר למשחק</span></button>` : "") : `<span class="pp-total" data-player-total>₪${buyinTotal}</span>`}</span></div>`;
   })();
   // Tiles above the name: everyone who entered tonight, in order, then a "הזמן שחקן" tile
@@ -11359,8 +11359,7 @@ function playersCarouselHtml(key, g, c, ids, {onId = null, meId = null, attr, un
     const nBuys = (g.buyins || []).filter(bi => bi.playerId === id).length;   // more than one: a small "+N" rebuys badge
     const photo = (rp && getPlayerPhoto(rp)) || "/static/logo-watermark.png";
     return `<button type="button" class="pp-ci${id === onId ? " on" : ""}${id === meId ? " me" : ""}${out ? " out" : ""}" ${attr}="${id}">${id === gameTreasurer(g) ? TREASURER_TAG : ""}
-      <span class="pp-ci-av" style="background-image:url('${photo}')">${nBuys > 1 ? `<span class="pp-ci-rb" data-rb="${Math.min(nBuys - 1, 6)}" title="${nBuys - 1} ריביי">${nBuys - 1}</span>` : ""}</span>
-      ${out && (g.cashouts || {})[id] ? chipsIconHtml(g, id, "cc-av", "span") : ""}
+      <span class="pp-ci-av" style="background-image:url('${photo}')">${nBuys > 1 ? `<span class="pp-ci-rb" data-rb="${Math.min(nBuys - 1, 6)}" title="${nBuys - 1} ריביי">${nBuys - 1}</span>` : ""}${out && (g.cashouts || {})[id] ? chipsIconHtml(g, id, "cc-av", "span") : ""}</span>
       <bdi class="pp-ci-name">${esc(tableShortName(g, id))}</bdi>${under ? under(id) : ""}</button>`;
   };
   const items = rowIds.map(itemHtml).join("");
