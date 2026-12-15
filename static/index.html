@@ -9047,6 +9047,7 @@ function render(){
   else if (nav.screen === "table") {
     const g = getGame(nav.gameId);
     const c = g && getCommunity(g.communityId);
+    if (g && g.gameType !== "tournament") syncGameStageNav(g);
     // A closed-and-balanced game is final - nothing left to edit, only transfers left to
     // mark as paid - so it gets its own read-only screen instead of the player/table/admin
     // carousel (see isGameSettled's own comment for why g.closed alone isn't enough here).
@@ -9612,6 +9613,24 @@ function closedGameAlert(g, c){
 // has someone cashed out counts as started (nights from before the button existed).
 function gameStartEvent(g){ return (g.events || []).find(e => e.type === "game_started") || null; }
 function gameStarted(g){ return !!gameStartEvent(g) || !!g.closed || Object.keys(g.cashouts || {}).length > 0; }
+// The moment a night is started or closed (by anyone, on any phone - seen here as the game
+// changing under this screen): everyone at the table lands on their own player screen, and on
+// a close those who already left with something to pay get the pay-now box opened.
+const gameStageSeen = {};
+function syncGameStageNav(g){
+  const st = {started: gameStarted(g), closed: !!g.closed};
+  const prev = gameStageSeen[g.id];
+  gameStageSeen[g.id] = st;
+  if (!prev || !Array.isArray(g.events) || !isSeatedInGame(g)) return;
+  const startedNow = st.started && !prev.started;
+  const closedNow = st.closed && !prev.closed && (g.seats || []).some(sid => sid && !(sid in (g.cashouts || {})));
+  if (!startedNow && !closedNow) return;
+  tableSubView = "player"; playerViewTarget = null;
+  if (closedNow) {
+    const mine = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
+    if (mine && mine in (g.cashouts || {})) payNowOpen.add(g.id + ":" + mine);
+  }
+}
 // One status per night, each with its own color (club screen cards + a small tag in the
 // game screens' header):
 //   ממתין לשחקנים - fewer than two seated, nobody's left yet
