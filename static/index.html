@@ -5516,7 +5516,7 @@ function payNowHtml(g, c, pid, rest, forOther){
   const canPay = rest >= 0.5 && Object.keys(sug0.alloc).length > 0;   // nothing left to pay (or nobody to pay): no "אפשר לשלם", no link
   if (!open) return !canPay
     ? (paidOut > 0.5 ? `<div class="pn"><div class="pn-note">${forOther ? "שולמו" : "שילמת"} ₪${paidOut}${forOther ? "" : ", תודה ולילה טוב"}</div></div>` : "")
-    : `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">${paidOut > 0.5 ? `${forOther ? "שולמו" : "שילמת"} ₪${paidOut} עד עכשיו, נשאר ₪${Math.round(rest)}. אפשר לשלם עוד. <b class="pn-link">לחצו כאן</b>` : `בסוף הערב האפליקציה תחשב מי מעביר למי. <b>אפשר לשלם כבר עכשיו.</b> <b class="pn-link">לחצו כאן</b>`}</a></div>`;
+    : `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">${paidOut > 0.5 ? `${forOther ? "שולמו" : "שילמת"} ₪${paidOut} עד עכשיו, נשאר ₪${Math.round(rest)}. אפשר לשלם עוד. <b class="pn-link">לחצו כאן</b>` : `צריך להמתין שכולם יצאו מהשולחן - אז האפליקציה תחשב מי מעביר למי. <b>אם חייבים, אפשר לשלם כבר עכשיו.</b> <b class="pn-link">לחצו כאן</b>`}</a></div>`;
   const recips = payNowRecipients(g, pid);
   const {alloc, left} = payNowSuggest(g, pid, rest, recips);
   delete pnLastList[key];
@@ -9047,6 +9047,7 @@ function render(){
   else if (nav.screen === "table") {
     const g = getGame(nav.gameId);
     const c = g && getCommunity(g.communityId);
+    if (g && g.gameType !== "tournament") syncGameStageNav(g);
     // A closed-and-balanced game is final - nothing left to edit, only transfers left to
     // mark as paid - so it gets its own read-only screen instead of the player/table/admin
     // carousel (see isGameSettled's own comment for why g.closed alone isn't enough here).
@@ -9612,6 +9613,19 @@ function closedGameAlert(g, c){
 // has someone cashed out counts as started (nights from before the button existed).
 function gameStartEvent(g){ return (g.events || []).find(e => e.type === "game_started") || null; }
 function gameStarted(g){ return !!gameStartEvent(g) || !!g.closed || Object.keys(g.cashouts || {}).length > 0; }
+// The moment a night is started or closed (by anyone, on any phone - seen here as the game
+// changing under this screen): everyone at the table lands on their own player screen.
+const gameStageSeen = {};
+function syncGameStageNav(g){
+  const st = {started: gameStarted(g), closed: !!g.closed};
+  const prev = gameStageSeen[g.id];
+  gameStageSeen[g.id] = st;
+  if (!prev || !Array.isArray(g.events) || !isSeatedInGame(g)) return;
+  const startedNow = st.started && !prev.started;
+  const closedNow = st.closed && !prev.closed && (g.seats || []).some(sid => sid && !(sid in (g.cashouts || {})));
+  if (!startedNow && !closedNow) return;
+  tableSubView = "player"; playerViewTarget = null;
+}
 // One status per night, each with its own color (club screen cards + a small tag in the
 // game screens' header):
 //   ממתין לשחקנים - fewer than two seated, nobody's left yet
@@ -10386,7 +10400,7 @@ function renderPlayerScreen(gameId){
     } else if (g.closed) {
       statusHtml = `<div style="font-size:17px;color:var(--muted);margin-top:10px;">ממתין/ה שכולם יצאו מהשולחן</div>`;
     } else if (stillOpenForInfo >= -0.5) {
-      statusHtml = `<div style="font-size:17px;color:var(--muted);margin-top:10px;">הרווח יישלח אליך בסוף הערב</div>`;
+      statusHtml = `<div style="font-size:17px;color:var(--muted);margin-top:10px;">צריך להמתין שכולם יצאו מהשולחן - אז האפליקציה תחשב מי מעביר למי. הרווח יישלח אליך בסוף הערב</div>`;
     }
     // Lost, mid-game, not closed: no inline status text - the "who do I pay" modal
     // auto-opens itself instead (see attachHandlers/autoOpenedDirectPay).
