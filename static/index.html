@@ -10400,7 +10400,7 @@ function renderPlayerScreen(gameId){
     } else if (g.closed) {
       statusHtml = `<div style="font-size:17px;color:var(--muted);margin-top:10px;">ממתין/ה שכולם יצאו מהשולחן</div>`;
     } else if (stillOpenForInfo >= -0.5) {
-      statusHtml = `<div style="font-size:17px;color:var(--muted);margin-top:10px;">צריך להמתין שכולם יצאו מהשולחן - אז האפליקציה תחשב מי מעביר למי. הרווח יישלח אליך בסוף הערב</div>`;
+      statusHtml = `<div style="font-size:17px;color:var(--muted);margin-top:10px;">צריך להמתין שכולם יצאו מהשולחן על מנת שהאפליקציה תחשב העברות.</div>`;
     }
     // Lost, mid-game, not closed: no inline status text - the "who do I pay" modal
     // auto-opens itself instead (see attachHandlers/autoOpenedDirectPay).
