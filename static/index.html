@@ -2253,11 +2253,10 @@ html.theme-light .monthly-preview{background:rgba(0,0,0,.06);}
 .invite-tab-qr{background:#fff;border-radius:16px;padding:12px;margin:0 auto;max-width:260px;}
 .invite-tab-qr img{display:block;width:100%;height:auto;}
 .invite-tab-note{text-align:center;color:var(--muted);font-size:15px;margin:10px 0 0;}
-@keyframes seat-wave{0%,14%,100%{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.05);box-shadow:none;transform:scale(1);}2%,10%{border-color:#f59e0b;background:rgba(245,158,11,.35);box-shadow:0 0 14px rgba(245,158,11,.75);transform:scale(1.08);}}
-@keyframes seat-ripple{0%{transform:scale(1);opacity:.9;}100%{transform:scale(1.9);opacity:0;}}
-.seat-wave .seat-circle.vacant{animation:seat-wave 4s ease-in-out infinite var(--wv-d,0s);}
-.seat-ripple .seat-circle.vacant::after{content:"";position:absolute;inset:-3px;border:3px solid #f59e0b;border-radius:50%;pointer-events:none;animation:seat-ripple 1.6s ease-out infinite;}
-@media (prefers-reduced-motion: reduce){.seat-wave .seat-circle.vacant,.seat-ripple .seat-circle.vacant::after{animation:none;}}
+.seat-wave .seat-circle.vacant{animation:var(--wv-name) var(--wv-t) ease-in-out infinite var(--wv-d,0s);}   /* keyframes seat-wave-N are written with the seats (see waveStyleHtml) */
+@media (prefers-reduced-motion: reduce){.seat-wave .seat-circle.vacant{animation:none;}}
+.pick-seat-quick{display:block;margin:6px auto 10px;padding:8px 22px;border:1px solid rgba(0,0,0,.25);border-radius:14px;font:inherit;font-weight:800;font-size:15px;color:#2a1d05;background:linear-gradient(180deg,#fbbf24,#f59e0b 50%,#d97706);box-shadow:0 2px 8px rgba(217,119,6,.4);cursor:pointer;}
+.pick-seat-quick:disabled{opacity:.6;}
 .pick-seat-hint{text-align:center;color:var(--gold);font-weight:700;font-size:18px;margin:28px 16px 6px;animation:alone-arrow 1.1s ease-in-out infinite;}
 /* The odds calculator, exactly as it looked above the table - only its place changed:
    on the felt, under the totals. */
@@ -8906,8 +8905,8 @@ function renderUnseatedGameTab(g){
   // The 10th seat counts as free here - it's taken from the table tab, like any seat.
   const full = !hasFreeSeat(g);
   return `<div class="unseated-game">
-    <p>${g.closed ? "הערב הזה כבר נסגר." : full ? "השולחן מלא - אין כרגע כיסא פנוי." : "עוד לא התיישבת בשולחן.<br>בחרו כיסא פנוי (+) כדי להצטרף - ואז כאן עושים ריביי ומסיימים את הערב."}</p>
-    ${!g.closed && !full ? `<button class="btn btn-primary btn-block" data-game-tab="table" style="font-size:20px;">לבחירת כיסא</button>` : ""}
+    <p>${g.closed ? "הערב הזה כבר נסגר." : full ? "השולחן מלא - אין כרגע כיסא פנוי." : "עוד לא התיישבת בשולחן.<br>לחצו על הכפתור - תקבלו כיסא פנוי ותבחרו סכום כניסה."}</p>
+    ${!g.closed && !full ? `<button class="btn btn-primary btn-block" data-auto-seat style="font-size:20px;">כניסה למשחק</button>` : ""}
   </div>`;
 }
 // The "הזמנה" tab: the two ways to invite, right on the page - WhatsApp (share sheet) and
@@ -11151,7 +11150,9 @@ function renderTable(gameId){
   // spreads from the topmost one (right under the hint text). Stops when the seat is taken.
   const seatWave = canTakeSeatHere(g) && !tableTimelineOn() && !tableSeatsFull(g);
   const waveOrder = seatWave ? seats.map((pid, i) => i).filter(i => !seats[i] && i !== EXTRA_SEAT).sort((a, b) => visualPos(a) - visualPos(b)) : [];
-  const waveTop = waveOrder.reduce((best, i) => (best === -1 || SEAT_POS[visualPos(i)][1] < SEAT_POS[visualPos(best)][1]) ? i : best, -1);
+  // each free seat is lit for 2 seconds, one after the other around the table, then a 2 second rest
+  const waveN = waveOrder.length, waveT = waveN * 2 + 2, waveW = Math.round(2 / waveT * 1000) / 10;
+  const waveStyleHtml = waveN ? `<style>@keyframes seat-wave-${waveN}{0%,${waveW}%,100%{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.05);box-shadow:none;transform:scale(1);}${Math.round(waveW * 0.15 * 10) / 10}%,${Math.round(waveW * 0.85 * 10) / 10}%{border-color:#f59e0b;background:rgba(245,158,11,.35);box-shadow:0 0 14px rgba(245,158,11,.75);transform:scale(1.08);}}</style>` : "";
   const seatsHtml = seats.map((pid, i) => {
     if (i === EXTRA_SEAT) return ""; // the 10th seat isn't on the table (see EXTRA_SEAT)
     const [x,y] = SEAT_POS[visualPos(i)];
@@ -11165,8 +11166,8 @@ function renderTable(gameId){
       // beside the hand (on its left) instead of above it, clear of that label.
       const hintCls = hintHere ? (visualPos(i) === 0 ? ' seat-hint seat-hint-side' : ' seat-hint') : '';
       const waveK = waveOrder.indexOf(i);
-      const waveCls = waveK >= 0 ? " seat-wave" + (i === waveTop ? " seat-ripple" : "") : "";
-      return `<div class="seat-wrap seat-vacant${hintCls}${waveCls}" style="left:${x}%;top:${y}%;${waveK >= 0 ? `--wv-d:${Math.round(waveK * 0.4 * 10) / 10}s;` : ""}" data-seat="${i}" data-x="${x}" data-y="${y}"><div class="seat-circle vacant">${(admin || canTakeSeatHere(g))?'+':''}</div></div>`;
+      const waveCls = waveK >= 0 ? " seat-wave" : "";
+      return `<div class="seat-wrap seat-vacant${hintCls}${waveCls}" style="left:${x}%;top:${y}%;${waveK >= 0 ? `--wv-name:seat-wave-${waveN};--wv-t:${waveT}s;--wv-d:${waveK * 2}s;` : ""}" data-seat="${i}" data-x="${x}" data-y="${y}"><div class="seat-circle vacant">${(admin || canTakeSeatHere(g))?'+':''}</div></div>`;
     }
     const p = g.players.find(pl => pl.id === pid);
     const rosterP = c.roster.find(rp => rp.id === pid);
@@ -11299,11 +11300,11 @@ function renderTable(gameId){
   const cropClass = mySlotY < 50 ? "crop-from-bottom" : "crop-from-top";
 
   return `
-    ${canTakeSeatHere(g) && !tableTimelineOn() && !tableSeatsFull(g) ? `<div class="pick-seat-hint">לחצו על כיסא פנוי (+) כדי להתיישב</div>` : ""}
+    ${canTakeSeatHere(g) && !tableTimelineOn() && !tableSeatsFull(g) ? `<div class="pick-seat-hint">לחצו על כיסא פנוי (+) כדי להתיישב</div><button type="button" class="pick-seat-quick" data-auto-seat>או: כניסה מהירה בלי לבחור</button>` : ""}
     ${tableTimelineOn() ? renderTableTimeline(g, c, myPlayerId) : `<div class="poker-table-wrap">
       <div class="poker-table-inner ${cropClass}">
         <div class="poker-table-felt"></div>
-        ${seatsHtml}
+        ${waveStyleHtml}${seatsHtml}
         <div id="settlement-overlay" style="position:absolute;inset:0;pointer-events:none;"></div>
         ${extraSeatOpen(g) && (canTakeSeatHere(g) || admin) ? `<button type="button" class="extra-seat-plus" style="left:90%;top:90%;" data-take-extra-seat><span class="esp-circle">+</span><span class="esp-label">שחקן עשירי</span></button>`
           : seats[EXTRA_SEAT] ? (() => { const xp = g.players.find(pl => pl.id === seats[EXTRA_SEAT]);
@@ -14912,6 +14913,19 @@ function attachHandlers(){
   app.querySelectorAll("[data-table-view]").forEach(el => el.onclick = () => { setTableView(el.dataset.tableView); render(); });
   tabSlideIn = null;
   attachTabSwipe(app);
+  // "כניסה למשחק" (not seated yet): sit in the first free seat and go to the entry amount - no seat picking
+  app.querySelectorAll("[data-auto-seat]").forEach(el => el.onclick = async () => {
+    const g = getGame(nav.gameId);
+    if (!g || !canTakeSeatHere(g) || el.disabled) return;
+    el.disabled = true;
+    const seats = g.seats || [];
+    let idx = -1;
+    for (let i = 0; i < 9 && idx < 0; i++) if (!seats[i]) idx = i;
+    if (idx < 0) idx = EXTRA_SEAT;
+    await takeSeatAt(g, idx);
+    tableSubView = "player";
+    render();
+  });
   app.querySelectorAll("[data-game-tab]").forEach(el => el.onclick = async () => {
     const t = el.dataset.gameTab;
     if (t !== curTabKey() && !(await pnGuardLeave())) return;
