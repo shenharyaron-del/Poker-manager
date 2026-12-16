@@ -11180,7 +11180,7 @@ function renderTable(gameId){
       const hintCls = hintHere ? (visualPos(i) === 0 ? ' seat-hint seat-hint-side' : ' seat-hint') : '';
       const waveK = waveOrder.indexOf(i);
       const waveCls = waveK >= 0 ? " seat-wave" : "";
-      return `<div class="seat-wrap seat-vacant${hintCls}${waveCls}" style="left:${x}%;top:${y}%;${waveK >= 0 ? `--wv-name:seat-wave-${waveN};--wv-t:${waveT}s;--wv-d:${waveK * 1.5}s;` : ""}" data-seat="${i}" data-x="${x}" data-y="${y}">${waveK >= 0 ? (visualPos(i) <= 1 ? `<span class="seat-finger side ${visualPos(i) === 0 ? "to-r" : "to-l"}" aria-hidden="true"><i>${visualPos(i) === 0 ? "👉" : "👈"}</i></span>` : `<span class="seat-finger" aria-hidden="true"><i>👇</i></span>`) : ""}<div class="seat-circle vacant">${(admin || canTakeSeatHere(g))?'+':''}</div></div>`;
+      return `<div class="seat-wrap seat-vacant${hintCls}${waveCls}" style="left:${x}%;top:${y}%;${waveK >= 0 ? `--wv-name:seat-wave-${waveN};--wv-t:${waveT}s;--wv-d:${waveK * 1.5}s;` : ""}" data-seat="${i}" data-x="${x}" data-y="${y}">${waveK >= 0 ? (visualPos(i) <= 1 ? `<span class="seat-finger side to-r" aria-hidden="true"><i>👉</i></span>` : `<span class="seat-finger" aria-hidden="true"><i>👇</i></span>`) : ""}<div class="seat-circle vacant">${(admin || canTakeSeatHere(g))?'+':''}</div></div>`;
     }
     const p = g.players.find(pl => pl.id === pid);
     const rosterP = c.roster.find(rp => rp.id === pid);
