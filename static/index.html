@@ -860,6 +860,7 @@ input.hr-armed{background:rgba(59,130,246,.25)!important;caret-color:transparent
    screen it's just a plain full-size box with nothing to crop against.
 */
 .poker-table-inner{position:absolute;inset:0;}
+.poker-table-wrap.has-finger{margin-top:34px;z-index:2;}   /* room above the top seats for the pointing finger, and drawn over the quick-entry button */
 .seat-wrap{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;width:78px;touch-action:none;}
 /* z-index:1 - .seat-info (the nameplate) is pulled up behind its lower edge (see
    .seat-info's own negative margin-top) and, being later in the DOM, would otherwise
@@ -11305,7 +11306,7 @@ function renderTable(gameId){
 
   return `
     ${canTakeSeatHere(g) && !tableTimelineOn() && !tableSeatsFull(g) ? `<div class="pick-seat-hint">לחצו על <b class="pick-seat-or">כיסא פנוי (+)</b> כדי להתיישב</div><div class="pick-seat-sep">או</div><button type="button" class="pick-seat-quick" data-auto-seat>כניסה מהירה בלי לבחור</button>` : ""}
-    ${tableTimelineOn() ? renderTableTimeline(g, c, myPlayerId) : `<div class="poker-table-wrap">
+    ${tableTimelineOn() ? renderTableTimeline(g, c, myPlayerId) : `<div class="poker-table-wrap${waveN ? " has-finger" : ""}">
       <div class="poker-table-inner ${cropClass}">
         <div class="poker-table-felt"></div>
         ${waveStyleHtml}${seatsHtml}
