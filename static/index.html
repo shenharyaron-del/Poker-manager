@@ -860,7 +860,7 @@ input.hr-armed{background:rgba(59,130,246,.25)!important;caret-color:transparent
    screen it's just a plain full-size box with nothing to crop against.
 */
 .poker-table-inner{position:absolute;inset:0;}
-.poker-table-wrap.has-finger{margin-top:58px;z-index:2;}   /* room above the top seats for the pointing finger, and drawn over the quick-entry button */
+.poker-table-wrap.has-finger{margin-top:14px;z-index:2;}   /* room above the top seats for the pointing finger, and drawn over the quick-entry button */
 .seat-wrap{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;width:78px;touch-action:none;}
 /* z-index:1 - .seat-info (the nameplate) is pulled up behind its lower edge (see
    .seat-info's own negative margin-top) and, being later in the DOM, would otherwise
@@ -2256,6 +2256,14 @@ html.theme-light .monthly-preview{background:rgba(0,0,0,.06);}
 .invite-tab-note{text-align:center;color:var(--muted);font-size:15px;margin:10px 0 0;}
 .seat-finger{position:absolute;left:50%;top:-50px;z-index:6;opacity:0;pointer-events:none;transform:translateX(-50%);animation:var(--wv-name) var(--wv-t) linear infinite var(--wv-d,0s);}   /* keyframes seat-wave-N are written with the seats (see waveStyleHtml) */
 .seat-finger i{display:block;font-style:normal;font-size:40px;line-height:1;animation:seat-finger-bob .75s ease-in-out infinite;}
+/* the two top seats: a sideways finger beside the circle (above them it would run into the hint and the button) */
+.seat-finger.side{top:26px;left:auto;transform:translateY(-50%);}
+.seat-finger.side.to-r{right:calc(50% + 30px);}
+.seat-finger.side.to-l{left:calc(50% + 30px);}
+.seat-finger.side.to-r i{animation-name:seat-finger-bob-r;}
+.seat-finger.side.to-l i{animation-name:seat-finger-bob-l;}
+@keyframes seat-finger-bob-r{0%,100%{transform:translateX(0)}50%{transform:translateX(7px)}}
+@keyframes seat-finger-bob-l{0%,100%{transform:translateX(0)}50%{transform:translateX(-7px)}}
 @keyframes seat-finger-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(7px)}}
 @media (prefers-reduced-motion: reduce){.seat-finger i{animation:none;}}
 .pick-seat-or{color:#f59e0b;}
@@ -11172,7 +11180,7 @@ function renderTable(gameId){
       const hintCls = hintHere ? (visualPos(i) === 0 ? ' seat-hint seat-hint-side' : ' seat-hint') : '';
       const waveK = waveOrder.indexOf(i);
       const waveCls = waveK >= 0 ? " seat-wave" : "";
-      return `<div class="seat-wrap seat-vacant${hintCls}${waveCls}" style="left:${x}%;top:${y}%;${waveK >= 0 ? `--wv-name:seat-wave-${waveN};--wv-t:${waveT}s;--wv-d:${waveK * 1.5}s;` : ""}" data-seat="${i}" data-x="${x}" data-y="${y}">${waveK >= 0 ? `<span class="seat-finger" aria-hidden="true"><i>👇</i></span>` : ""}<div class="seat-circle vacant">${(admin || canTakeSeatHere(g))?'+':''}</div></div>`;
+      return `<div class="seat-wrap seat-vacant${hintCls}${waveCls}" style="left:${x}%;top:${y}%;${waveK >= 0 ? `--wv-name:seat-wave-${waveN};--wv-t:${waveT}s;--wv-d:${waveK * 1.5}s;` : ""}" data-seat="${i}" data-x="${x}" data-y="${y}">${waveK >= 0 ? (visualPos(i) <= 1 ? `<span class="seat-finger side ${visualPos(i) === 0 ? "to-r" : "to-l"}" aria-hidden="true"><i>${visualPos(i) === 0 ? "👉" : "👈"}</i></span>` : `<span class="seat-finger" aria-hidden="true"><i>👇</i></span>`) : ""}<div class="seat-circle vacant">${(admin || canTakeSeatHere(g))?'+':''}</div></div>`;
     }
     const p = g.players.find(pl => pl.id === pid);
     const rosterP = c.roster.find(rp => rp.id === pid);
