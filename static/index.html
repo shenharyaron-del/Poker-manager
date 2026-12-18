@@ -5459,6 +5459,7 @@ function payAppButtonsHtml(g, toPid, amount){
 // editable) and a Bit / PayBox button that opens the app; "אשר" then records the transfer
 // (player_payments, the same rows the results screen's "עבר" ticks use).
 let payNowOpen = new Set();   // `${gameId}:${pid}` keys whose list is open
+let payNowTapped = new Set();   // keys where a pay button (Bit / PayBox) was tapped while the list was open
 let payNowSel = {};           // key -> {recipientId: true}
 let pnLastList = {};          // key -> [{to, amt}] ticked transfers (forOther) as last drawn
 let payNowPending = {};     // key -> {recipientId: amount} app opened, waiting for "אשר"
@@ -5558,7 +5559,7 @@ function payNowHtml(g, c, pid, rest, forOther){
   const pendingRec = forOther ? recips.filter(r => (alloc[r.id] || 0) > 0).map(r => ({to: r.id, amt: alloc[r.id]})) : [];
   const headLink = pendingRec.length
     ? `<a href="#" class="pn-link" data-pn-confirm-all="${pid}" data-pn-list='${esc(JSON.stringify(pendingRec))}'>${pendingRec.length > 1 ? "אישור העברות" : "אישור העברה"}</a>`
-    : `<a href="#" class="pn-link" data-pn-toggle="${pid}">סגור</a>`;
+    : `<a href="#" class="pn-link" data-pn-toggle="${pid}"${!forOther && shown.some(r => (alloc[r.id] || 0) > 0) ? ` data-pn-close-ask data-pn-list='${esc(JSON.stringify(shown.filter(r => (alloc[r.id] || 0) > 0).map(r => ({to: r.id, amt: alloc[r.id], name: r.name}))))}'` : ""}>סגור</a>`;
   return `<div class="pn pn-box"><div class="pn-head"><b>אפשר לשלם כבר עכשיו</b><span>${headLink}</span></div>
     <div class="pn-list">${rows || `<div class="pn-empty">אין כרגע למי להעביר</div>`}</div>
     <div class="pn-sum">${summary}</div></div>`;
@@ -15321,10 +15322,20 @@ function attachHandlers(){
   // "תשלום עכשיו" (see payNowHtml): open / close the list, tick a recipient, open the app,
   // confirm the transfer.
   const pnKey = el => nav.gameId + ":" + el.dataset.pnPid;
-  app.querySelectorAll("[data-pn-toggle]").forEach(el => el.onclick = (e) => {
+  app.querySelectorAll("[data-pn-toggle]").forEach(el => el.onclick = async (e) => {
     e.preventDefault();
     const k = nav.gameId + ":" + el.dataset.pnToggle;
-    if (payNowOpen.has(k)) payNowOpen.delete(k); else payNowOpen.add(k);
+    if (payNowOpen.has(k)) {
+      // closing without having tapped Bit / PayBox: did the money go anyway?
+      if (el.dataset.pnCloseAsk !== undefined && !payNowTapped.has(k)) {
+        const list = JSON.parse(el.dataset.pnList || "[]");
+        const txt = list.map(it => `₪${it.amt} ל${it.name}`).join(", ");
+        const moved = await showConfirm(`הכסף הועבר (${txt})?`, {okLabel: "כן, הועבר", cancelLabel: "לא, לסגור", outside: null});
+        if (moved === null) return;   // tapped outside: stay
+        if (moved) { if (!(await pnSaveAll(k, el.dataset.pnToggle, list.map(it => ({to: it.to, amt: it.amt}))))) return; }
+      }
+      payNowOpen.delete(k); payNowTapped.delete(k);
+    } else payNowOpen.add(k);
     render();
   });
   app.querySelectorAll("[data-pn-sel]").forEach(el => el.onchange = () => {
@@ -15335,6 +15346,7 @@ function attachHandlers(){
   app.querySelectorAll("[data-pn-pay]").forEach(el => el.onclick = () => {
     const k = pnKey(el), to = el.dataset.pnPay, amt = parseFloat(el.dataset.amt);
     if (!amt || amt <= 0) return;
+    payNowTapped.add(k);
     copyQuiet(String(Math.round(amt * 100) / 100));
     // the <a href> opens the app by itself, inside this tap (same as the results screen) -
     // no redraw or script navigation before it, so the phone treats the copy + open as one tap
