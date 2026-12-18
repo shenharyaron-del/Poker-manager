@@ -717,6 +717,7 @@ html.theme-light .menu-sec{color:#9a5f12;}
 .custom-alert-close{background:none;border:none;color:var(--muted);cursor:pointer;padding:4px;flex-shrink:0;}
 @keyframes custom-alert-in{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
 .custom-confirm{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:201;padding:16px;}
+.custom-confirm.blur{-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);}
 .custom-confirm-box{background:#0c3d2e;border:1px solid var(--gold);border-radius:14px;padding:18px 16px;width:100%;max-width:400px;color:var(--text);font-size:18px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:custom-alert-in .2s ease-out;}
 .custom-confirm-actions{display:flex;gap:10px;margin-top:16px;}
 .buyin-confirm-overlay{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;pointer-events:none;padding:16px;}
@@ -7859,10 +7860,10 @@ function showAlert(message, durationMs){
 // (or the phone's back button while it's open) resolves to - false (same as cancel) unless
 // a caller needs a separate "never mind" answer.
 function showConfirm(message, opts){
-  const o = Object.assign({okLabel: "אישור", cancelLabel: "ביטול", outside: false}, opts || {});
+  const o = Object.assign({okLabel: "אישור", cancelLabel: "ביטול", outside: false, blur: false, lockOutside: false}, opts || {});
   return new Promise((resolve) => {
     const el = document.createElement("div");
-    el.className = "custom-confirm";
+    el.className = "custom-confirm" + (o.blur ? " blur" : "");
     el.innerHTML = `<div class="custom-confirm-box">
       <div style="white-space:pre-line;">${esc(String(message))}</div>
       <div class="custom-confirm-actions">
@@ -7874,7 +7875,7 @@ function showConfirm(message, opts){
     const finish = (result) => { el.remove(); resolve(result); };
     el.querySelector("[data-confirm-ok]").onclick = () => finish(true);
     el.querySelector("[data-confirm-cancel]").onclick = () => finish(false);
-    el.onclick = (e) => { if (e.target === el) finish(o.outside); };
+    el.onclick = (e) => { if (e.target === el && !o.lockOutside) finish(o.outside); };   // lockOutside: a tap outside does nothing
   });
 }
 // Super Admin only, results screen: record a transfer of any amount between two of the night's
@@ -15330,8 +15331,7 @@ function attachHandlers(){
       if (el.dataset.pnCloseAsk !== undefined && !payNowTapped.has(k)) {
         const list = JSON.parse(el.dataset.pnList || "[]");
         const txt = list.map(it => `₪${it.amt} ל${it.name}`).join(", ");
-        const moved = await showConfirm(`הכסף הועבר (${txt})?`, {okLabel: "כן, הועבר", cancelLabel: "לא, לסגור", outside: null});
-        if (moved === null) return;   // tapped outside: stay
+        const moved = await showConfirm(`הכסף הועבר (${txt})?`, {okLabel: "כן, הועבר", cancelLabel: "לא, לסגור", blur: true, lockOutside: true});
         if (moved) { if (!(await pnSaveAll(k, el.dataset.pnToggle, list.map(it => ({to: it.to, amt: it.amt}))))) return; }
       }
       payNowOpen.delete(k); payNowTapped.delete(k);
