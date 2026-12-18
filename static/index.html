@@ -4928,6 +4928,21 @@ function getBuyinAmounts(c){
   return (c && Array.isArray(c.buyinAmounts) && c.buyinAmounts.length >= 1 && c.buyinAmounts.length <= 3) ? c.buyinAmounts : DEFAULT_BUYIN_AMOUNTS;
 }
 // Do the rebuy buttons also offer "אחר" (any amount)? Yes unless the club turned it off.
+// An amount as a sum of the club's buy-in amounts, using as many (so the smallest) buy-ins as
+// it takes: 100 with 50 / 80 / 100 -> [50, 50]. An amount that can't be made exactly (or would
+// take more than 10 buy-ins) stays one buy-in.
+function splitIntoBuyinUnits(amount, c){
+  const units = [...new Set(getBuyinAmounts(c).map(Number).filter(u => u > 0))].sort((a, b) => a - b);
+  const total = Math.round(amount * 100), cents = units.map(u => Math.round(u * 100));
+  if (!(total > 0) || !cents.length) return [amount];
+  const best = new Array(total + 1).fill(-1), from = new Array(total + 1).fill(0);   // most buy-ins that make exactly this many cents
+  best[0] = 0;
+  for (let t = 1; t <= total; t++) cents.forEach((u, k) => { if (t >= u && best[t - u] >= 0 && best[t - u] + 1 > best[t]) { best[t] = best[t - u] + 1; from[t] = k; } });
+  if (best[total] < 1 || best[total] > 10) return [amount];
+  const out = [];
+  for (let t = total; t > 0; t -= cents[from[t]]) out.push(units[from[t]]);
+  return out;
+}
 function buyinAllowsOther(c){ return !(c && c.buyinAllowOther === false); }
 // Community-level admin (the admin screen's own gate, and full table-admin rights in
 // every game under this community - see isTableAdmin below) - the community's creator
@@ -15884,8 +15899,8 @@ function attachHandlers(){
       saveBtn.disabled = true; showButtonLoading(saveBtn);
       try {
         if (want > now) {
-          // the missing buy-in
-          await v2AddBuyin(g.id, uid(), pid, Math.round((want - now) * 100) / 100, myIdentity.name);
+          // the missing money, as separate buy-ins of the club's own amounts (100 = 2 x 50)
+          for (const amt of splitIntoBuyinUnits(Math.round((want - now) * 100) / 100, getCommunity(g.communityId))) await v2AddBuyin(g.id, uid(), pid, amt, myIdentity.name);
         } else {
           // less by exactly one rebuy's amount: that rebuy (the latest of that amount) goes
           await v2DeleteBuyin(g.id, rebuyToDrop.id);
