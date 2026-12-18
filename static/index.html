@@ -717,6 +717,7 @@ html.theme-light .menu-sec{color:#9a5f12;}
 .custom-alert-close{background:none;border:none;color:var(--muted);cursor:pointer;padding:4px;flex-shrink:0;}
 @keyframes custom-alert-in{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
 .custom-confirm{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:201;padding:16px;}
+.custom-confirm.blur{-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);}
 .custom-confirm-box{background:#0c3d2e;border:1px solid var(--gold);border-radius:14px;padding:18px 16px;width:100%;max-width:400px;color:var(--text);font-size:18px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.5);animation:custom-alert-in .2s ease-out;}
 .custom-confirm-actions{display:flex;gap:10px;margin-top:16px;}
 .buyin-confirm-overlay{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;pointer-events:none;padding:16px;}
@@ -4927,6 +4928,21 @@ function getBuyinAmounts(c){
   return (c && Array.isArray(c.buyinAmounts) && c.buyinAmounts.length >= 1 && c.buyinAmounts.length <= 3) ? c.buyinAmounts : DEFAULT_BUYIN_AMOUNTS;
 }
 // Do the rebuy buttons also offer "אחר" (any amount)? Yes unless the club turned it off.
+// An amount as a sum of the club's buy-in amounts, using as many (so the smallest) buy-ins as
+// it takes: 100 with 50 / 80 / 100 -> [50, 50]. An amount that can't be made exactly (or would
+// take more than 10 buy-ins) stays one buy-in.
+function splitIntoBuyinUnits(amount, c){
+  const units = [...new Set(getBuyinAmounts(c).map(Number).filter(u => u > 0))].sort((a, b) => a - b);
+  const total = Math.round(amount * 100), cents = units.map(u => Math.round(u * 100));
+  if (!(total > 0) || !cents.length) return [amount];
+  const best = new Array(total + 1).fill(-1), from = new Array(total + 1).fill(0);   // most buy-ins that make exactly this many cents
+  best[0] = 0;
+  for (let t = 1; t <= total; t++) cents.forEach((u, k) => { if (t >= u && best[t - u] >= 0 && best[t - u] + 1 > best[t]) { best[t] = best[t - u] + 1; from[t] = k; } });
+  if (best[total] < 1 || best[total] > 10) return [amount];
+  const out = [];
+  for (let t = total; t > 0; t -= cents[from[t]]) out.push(units[from[t]]);
+  return out;
+}
 function buyinAllowsOther(c){ return !(c && c.buyinAllowOther === false); }
 // Community-level admin (the admin screen's own gate, and full table-admin rights in
 // every game under this community - see isTableAdmin below) - the community's creator
@@ -5459,6 +5475,7 @@ function payAppButtonsHtml(g, toPid, amount){
 // editable) and a Bit / PayBox button that opens the app; "אשר" then records the transfer
 // (player_payments, the same rows the results screen's "עבר" ticks use).
 let payNowOpen = new Set();   // `${gameId}:${pid}` keys whose list is open
+let payNowTapped = new Set();   // keys where a pay button (Bit / PayBox) was tapped while the list was open
 let payNowSel = {};           // key -> {recipientId: true}
 let pnLastList = {};          // key -> [{to, amt}] ticked transfers (forOther) as last drawn
 let payNowPending = {};     // key -> {recipientId: amount} app opened, waiting for "אשר"
@@ -5558,7 +5575,7 @@ function payNowHtml(g, c, pid, rest, forOther){
   const pendingRec = forOther ? recips.filter(r => (alloc[r.id] || 0) > 0).map(r => ({to: r.id, amt: alloc[r.id]})) : [];
   const headLink = pendingRec.length
     ? `<a href="#" class="pn-link" data-pn-confirm-all="${pid}" data-pn-list='${esc(JSON.stringify(pendingRec))}'>${pendingRec.length > 1 ? "אישור העברות" : "אישור העברה"}</a>`
-    : `<a href="#" class="pn-link" data-pn-toggle="${pid}">סגור</a>`;
+    : `<a href="#" class="pn-link" data-pn-toggle="${pid}"${!forOther && shown.some(r => (alloc[r.id] || 0) > 0) ? ` data-pn-close-ask data-pn-list='${esc(JSON.stringify(shown.filter(r => (alloc[r.id] || 0) > 0).map(r => ({to: r.id, amt: alloc[r.id], name: r.name}))))}'` : ""}>סגור</a>`;
   return `<div class="pn pn-box"><div class="pn-head"><b>אפשר לשלם כבר עכשיו</b><span>${headLink}</span></div>
     <div class="pn-list">${rows || `<div class="pn-empty">אין כרגע למי להעביר</div>`}</div>
     <div class="pn-sum">${summary}</div></div>`;
@@ -7858,10 +7875,10 @@ function showAlert(message, durationMs){
 // (or the phone's back button while it's open) resolves to - false (same as cancel) unless
 // a caller needs a separate "never mind" answer.
 function showConfirm(message, opts){
-  const o = Object.assign({okLabel: "אישור", cancelLabel: "ביטול", outside: false}, opts || {});
+  const o = Object.assign({okLabel: "אישור", cancelLabel: "ביטול", outside: false, blur: false, lockOutside: false}, opts || {});
   return new Promise((resolve) => {
     const el = document.createElement("div");
-    el.className = "custom-confirm";
+    el.className = "custom-confirm" + (o.blur ? " blur" : "");
     el.innerHTML = `<div class="custom-confirm-box">
       <div style="white-space:pre-line;">${esc(String(message))}</div>
       <div class="custom-confirm-actions">
@@ -7873,7 +7890,7 @@ function showConfirm(message, opts){
     const finish = (result) => { el.remove(); resolve(result); };
     el.querySelector("[data-confirm-ok]").onclick = () => finish(true);
     el.querySelector("[data-confirm-cancel]").onclick = () => finish(false);
-    el.onclick = (e) => { if (e.target === el) finish(o.outside); };
+    el.onclick = (e) => { if (e.target === el && !o.lockOutside) finish(o.outside); };   // lockOutside: a tap outside does nothing
   });
 }
 // Super Admin only, results screen: record a transfer of any amount between two of the night's
@@ -15321,10 +15338,19 @@ function attachHandlers(){
   // "תשלום עכשיו" (see payNowHtml): open / close the list, tick a recipient, open the app,
   // confirm the transfer.
   const pnKey = el => nav.gameId + ":" + el.dataset.pnPid;
-  app.querySelectorAll("[data-pn-toggle]").forEach(el => el.onclick = (e) => {
+  app.querySelectorAll("[data-pn-toggle]").forEach(el => el.onclick = async (e) => {
     e.preventDefault();
     const k = nav.gameId + ":" + el.dataset.pnToggle;
-    if (payNowOpen.has(k)) payNowOpen.delete(k); else payNowOpen.add(k);
+    if (payNowOpen.has(k)) {
+      // closing without having tapped Bit / PayBox: did the money go anyway?
+      if (el.dataset.pnCloseAsk !== undefined && !payNowTapped.has(k)) {
+        const list = JSON.parse(el.dataset.pnList || "[]");
+        const txt = list.map(it => `₪${it.amt} ל${it.name}`).join(", ");
+        const moved = await showConfirm(`הכסף הועבר (${txt})?`, {okLabel: "כן, הועבר", cancelLabel: "לא, לסגור", blur: true, lockOutside: true});
+        if (moved) { if (!(await pnSaveAll(k, el.dataset.pnToggle, list.map(it => ({to: it.to, amt: it.amt}))))) return; }
+      }
+      payNowOpen.delete(k); payNowTapped.delete(k);
+    } else payNowOpen.add(k);
     render();
   });
   app.querySelectorAll("[data-pn-sel]").forEach(el => el.onchange = () => {
@@ -15335,6 +15361,7 @@ function attachHandlers(){
   app.querySelectorAll("[data-pn-pay]").forEach(el => el.onclick = () => {
     const k = pnKey(el), to = el.dataset.pnPay, amt = parseFloat(el.dataset.amt);
     if (!amt || amt <= 0) return;
+    payNowTapped.add(k);
     copyQuiet(String(Math.round(amt * 100) / 100));
     // the <a href> opens the app by itself, inside this tap (same as the results screen) -
     // no redraw or script navigation before it, so the phone treats the copy + open as one tap
@@ -15872,8 +15899,8 @@ function attachHandlers(){
       saveBtn.disabled = true; showButtonLoading(saveBtn);
       try {
         if (want > now) {
-          // the missing buy-in
-          await v2AddBuyin(g.id, uid(), pid, Math.round((want - now) * 100) / 100, myIdentity.name);
+          // the missing money, as separate buy-ins of the club's own amounts (100 = 2 x 50)
+          for (const amt of splitIntoBuyinUnits(Math.round((want - now) * 100) / 100, getCommunity(g.communityId))) await v2AddBuyin(g.id, uid(), pid, amt, myIdentity.name);
         } else {
           // less by exactly one rebuy's amount: that rebuy (the latest of that amount) goes
           await v2DeleteBuyin(g.id, rebuyToDrop.id);
