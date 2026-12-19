@@ -787,6 +787,7 @@ html.theme-light .menu-sec{color:#9a5f12;}
 .ls-for{font-size:13px;font-weight:600;color:var(--muted);}
 .ls-bi-err{margin:-8px 0 10px;text-align:center;color:#ef4444;font-weight:700;font-size:15px;line-height:1.25;}
 .ls-bi-err:empty{display:none;}
+html.theme-light .live-res .amt.pos{color:#15803d!important;}
 .ls-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px;}
 .ls-tile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px 8px;border-radius:14px;border:1px solid var(--frame-c,var(--gold));background:var(--card);}
 .ls-tile span{font-size:13px;color:var(--muted);font-weight:600;}
@@ -8867,6 +8868,12 @@ function endReporterOn(g, pid){
   return on;
 }
 // What the pot counts for a player: a reporter still at the table counts only with the first buy-in.
+// "סיימתי את הערב" ticked (shared through events, so the results tab can say "בספירה")
+function endArmedOn(g, pid){
+  let on = false;
+  (g.events || []).forEach(e => { if (e.playerId === pid) { if (e.type === "end_arm_on") on = true; else if (e.type === "end_arm_off") on = false; } });
+  return on;
+}
 function potBuyinsOf(g){
   const seen = {};
   return (g.buyins || []).slice().sort((a, b) => (a.ts || 0) - (b.ts || 0)).reduce((sum, b) => {
@@ -8951,13 +8958,20 @@ function renderLiveResultsTab(g, c){
   }).sort((a, b) => b.profit - a.profit);
   const top = rows.length ? rows[0].profit : 0;
   const stillIn = (g.seats || []).filter(sid => sid && !(sid in (g.cashouts || {}))).length;
+  const playingRows = (g.seats || []).filter(sid => sid && !(sid in (g.cashouts || {}))).map(sid => {
+    const pl = (g.players || []).find(x => x.id === sid);
+    return pl ? `<div class="res-st-row${sid === myPlayerId ? " me" : ""}" style="cursor:default;">
+      <span style="width:18px;flex-shrink:0;"></span>
+      <span class="nm">${esc(pl.name)}${sid === myPlayerId ? ` <small>(${g2("אתה", "את")})</small>` : ""}</span>
+      <span class="amt" style="color:var(--muted);font-size:.8em;">${(g.closed || endArmedOn(g, sid)) ? "בספירה" : "משחק"}</span></div>` : "";
+  }).join("");
   const list = rows.map(r => {
     const isMe = r.id === myPlayerId, win = r.profit > 0.005 && r.profit >= top - 0.005;
     return `<div class="res-st-row${isMe ? " me" : ""}" style="cursor:default;">
       <span style="width:18px;display:inline-flex;justify-content:center;flex-shrink:0;color:var(--gold);">${win ? icon('crown') : ""}</span>
       <span class="nm">${esc(r.name)}${isMe ? ` <small>(${g2("אתה", "את")})</small>` : ""}</span>
-      <span class="amt" style="color:${profitColor(r.profit)};">₪${Math.abs(r.profit)}</span></div>`;
-  }).join("");
+      <span class="amt${r.profit > 0.005 ? " pos" : ""}" style="color:${profitColor(r.profit)};">₪${Math.abs(r.profit)}</span></div>`;
+  }).join("") + playingRows;
   // the "who to pay now" list opened from the player screen's note shows here, under the results
   const payBox = [...payNowOpen].filter(k => k.startsWith(g.id + ":") && payNowRest[k] != null).map(k => {
     const pid = k.slice(g.id.length + 1);
@@ -8965,7 +8979,11 @@ function renderLiveResultsTab(g, c){
   }).join("");
   return `<div class="res-st live-res"><div class="res-st-title">תוצאות - מי שיצא עד עכשיו</div>${list}
     ${payBox ? `<div style="margin-top:14px;">${payBox}</div>` : ""}
-    ${stillIn ? `<div class="c" style="text-align:center;color:var(--muted);font-size:16px;margin-top:14px;">${stillIn === 1 ? "שחקן אחד עדיין משחק" : `${stillIn} שחקנים עדיין משחקים`}</div>` : ""}</div>`;
+    ${(myPlayerId && myPlayerId in (g.cashouts || {})) ? `<fieldset class="leave-frame night-recap" style="margin-top:14px;text-align:right;font-size:18px;"><legend>סיכום הערב</legend><div class="night-recap-body">${nightSummaryHtml(g, myPlayerId,
+      (g.buyins || []).filter(b => b.playerId === myPlayerId),
+      (g.events || []).filter(e => e.type === "buyin_deleted" && e.playerId === myPlayerId).map(e => ({ts: e.ts, amount: e.amount, actorName: e.actorName})),
+      false)}</div></fieldset>` : ""}
+</div>`;
 }
 // Set by a finger swipe between the tabs (see attachTabSwipe): the next page slides in from
 // that side, once.
@@ -15158,6 +15176,8 @@ function attachHandlers(){
   // ticking "סיימתי את הערב" puts the cursor in the amount, so the keyboard comes up right away
   app.querySelectorAll("[data-leave-arm]").forEach(el => el.onchange = () => {
     leaveArmed[nav.gameId + ":" + viewedPid()] = el.checked; render();
+    { const gid = nav.gameId, ap = viewedPid(), tp = el.checked ? "end_arm_on" : "end_arm_off";
+      (USE_RELATIONAL_API ? v2AddGameEvent(gid, tp, ap, myIdentity.name) : mutateAndSave(() => logGameEvent(getGame(gid), tp, ap, myIdentity.name))).catch(() => {}); }
     if (el.checked) { const amt = document.getElementById("lv-amount"); if (amt && !amt.disabled) { try { amt.focus({preventScroll: true}); } catch(e) { amt.focus(); } } }
   });
   // typing the amount itself: the counts by type (and the chips calculator) no longer describe
