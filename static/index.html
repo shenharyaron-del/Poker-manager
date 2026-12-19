@@ -10563,12 +10563,12 @@ function renderPlayerScreen(gameId){
   // end-of-evening state: box ticked and locked, rebuys hidden.
   const nightClosedLock = !!g.closed;
   const reporter = !cashedOut && endReporterOn(g, pid) && gameStarted(g);
-  const armed = nightClosedLock || !!leaveArmed[pickKey];
+  const armed = nightClosedLock || reporter || !!leaveArmed[pickKey];
   const reporterToggle = (!viewingOther && !cashedOut && !nightClosedLock && (g.seats || []).includes(pid)) ? `
     <label class="lv-arm lv-reporter"><input type="checkbox" data-endreport-toggle="${pid}" ${endReporterOn(g, pid)?'checked':''}><span>אעדכן בסוף הערב את סך הקניות והסכום ביציאה</span></label>` : "";
   const leaveHtml = `
     ${leaveScreenPid() === pid ? reporterToggle : ""}
-    <label class="lv-arm">
+    <label class="lv-arm"${reporter ? ' style="display:none"' : ''}>
       <input type="checkbox" data-leave-arm ${armed?'checked':''} ${nightClosedLock?'disabled':''}>
       <span>${viewingOther && p ? `<bdi>${esc(p.name)}</bdi> ${playerIsFemale(g, c, pid) ? "סיימה" : "סיים"} את הערב` : "סיימתי את הערב"}</span>
       <span class="lv-line"></span>
@@ -15225,7 +15225,8 @@ function attachHandlers(){
     if (lsOpenedFor !== lsKey) {
       lsOpenedFor = lsKey;
       const ae = document.activeElement;
-      if (!(ae && ae.matches && ae.matches("input[type=number]"))) setTimeout(() => { const a = document.getElementById("lv-amount"); if (a && !a.disabled) { try { a.focus({preventScroll: true}); } catch(e) { a.focus(); } } }, 0);
+      const lsG = getGame(nav.gameId), lsP = leaveScreenPid();
+      if (!(lsG && endReporterOn(lsG, lsP)) && !(ae && ae.matches && ae.matches("input[type=number]"))) setTimeout(() => { const a = document.getElementById("lv-amount"); if (a && !a.disabled) { try { a.focus({preventScroll: true}); } catch(e) { a.focus(); } } }, 0);
     }
     const lsTiles = () => {
       const box = app.querySelector(".ls-tiles"), a = document.getElementById("lv-amount");
