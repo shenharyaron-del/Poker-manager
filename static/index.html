@@ -15474,8 +15474,7 @@ function attachHandlers(){
       const biErr = msg => { const e = app.querySelector("[data-ls-bi-err]"), i = document.getElementById("ls-buyin-input"); if (e) e.textContent = msg; if (i) { try { i.focus({preventScroll: true}); } catch(x) { i.focus(); } } };
       if (want < have) { biErr(`קטן ממה שנרשם (₪${have})`); return; }
       if (want > have && !buyinMakeable(want - have, getCommunity(g0.communityId))) {
-        const al = [...new Set(getBuyinAmounts(getCommunity(g0.communityId)).map(Number))].sort((a, b) => a - b).map(a => "₪" + a).join(", ");
-        biErr(`הסכום לא מורכב מסכומי הקנייה (${al}) - בדקו את סך הקניות`); return;
+        biErr("הסכום לא מורכב מסכומי הקנייה - בדקו את סך הקניות"); return;
       }
       if (want > have) {
         const units = splitIntoBuyinUnits(want - have, getCommunity(g0.communityId));
