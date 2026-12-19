@@ -8885,6 +8885,12 @@ function lsNavList(g){
   if (!g || !g.closed || !(iAmTreasurer(g) || (!gameTreasurer(g) && isTableAdmin(g, getCommunity(g.communityId))))) return [];
   return (g.seats || []).filter(s => s && !(s in (g.cashouts || {})));
 }
+// The end-of-night screen of a player who only chose "אעדכן בסוף הערב..." keeps the game tabs on top
+// (it's no real "leaving" - they can still look around); ticking "סיימתי" or a closed night takes the whole screen.
+function reporterOnlyScreen(g){
+  const pid = leaveScreenPid();
+  return !!pid && !g.closed && !leaveArmed[g.id + ":" + pid] && endReporterOn(g, pid);
+}
 function gameTabsScreen(g, c, seated){
   // going round a closed night, the player on screen entered theirs from their own phone: on
   // to the next one still in - or, once everyone has, back to my own screen
@@ -8895,7 +8901,7 @@ function gameTabsScreen(g, c, seated){
     playerViewTarget = next && next !== mine ? next : null;
     lsLastField = null;
   }
-  if (seated && leaveScreenPid()) return `<div class="swipe-page lux-page player-page leave-screen">${renderPlayerScreen(g.id)}</div>`;
+  if (seated && leaveScreenPid() && !reporterOnlyScreen(g)) return `<div class="swipe-page lux-page player-page leave-screen">${renderPlayerScreen(g.id)}</div>`;
   const canInvite = hasFreeSeat(g);
   // "תוצאות": from the moment someone has left the table
   const hasResults = Object.keys(g.cashouts || {}).length > 0;
@@ -8919,7 +8925,7 @@ function gameTabsScreen(g, c, seated){
     : tab === "invite" ? renderInviteTab(g, c) : tab === "results" ? renderLiveResultsTab(g, c) : renderTable(g.id);
   // acting for someone else no longer turns the page red - the strip at its top and the
   // highlighted player say it (see the player screen)
-  const pageCls = tab === "game" ? " player-page" : "";
+  const pageCls = tab === "game" ? " player-page" + (seated && reporterOnlyScreen(g) ? " leave-screen" : "") : "";
   // The tabs row stays put; only the page under it slides (see attachTabSwipe).
   return `<div class="table-swipe-root">
     ${row}
@@ -10780,7 +10786,7 @@ function renderPlayerScreen(gameId){
         ${nav ? `<button type="button" class="ls-arrow ls-next" data-ls-go="${esc(step(1))}" aria-label="השחקן הבא"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>` : ""}</div>`;
       })()}
       <div class="ls-tiles" data-ls-buyin="${buyinTotal}">
-        <div class="ls-tile"><span>קנייה</span><div class="ls-amt">${endReporterOn(g, pid) ? `<input type="number" inputmode="decimal" autocomplete="off" id="ls-buyin-input" class="ls-buyin-input" placeholder="${Math.round(buyinTotal * 100) / 100}" value="${esc(leaveBuyinDraft[pickKey] ?? '')}" style="width:5.5em;font-size:20px;text-align:center;font-weight:700;">` : canFixBuyins(g, pid) ? `<button type="button" class="co-edit-pen" data-fix-buyins="${pid}" title="תיקון סכום הקנייה" aria-label="תיקון סכום הקנייה">✎</button>` : ""}${endReporterOn(g, pid) ? "" : `<b>₪${Math.round(buyinTotal * 100) / 100}</b>`}</div><small>&nbsp;</small></div>
+        <div class="ls-tile"><span>קנייה</span><div class="ls-amt">${endReporterOn(g, pid) ? `<input type="number" inputmode="decimal" autocomplete="off" id="ls-buyin-input" class="ls-buyin-input" placeholder="${Math.round(buyinTotal * 100) / 100}" value="${esc(leaveBuyinDraft[pickKey] ?? '')}" style="width:5.5em;font-size:20px;text-align:center;font-weight:700;">` : canFixBuyins(g, pid) ? `<button type="button" class="co-edit-pen" data-fix-buyins="${pid}" title="תיקון סכום הקנייה" aria-label="תיקון סכום הקנייה">✎</button>` : ""}${endReporterOn(g, pid) ? "" : `<b>₪${Math.round(buyinTotal * 100) / 100}</b>`}</div><small${endReporterOn(g, pid) ? ' data-ls-bi-err style="color:#ef4444;font-weight:700;white-space:normal;line-height:1.2;"' : ""}>&nbsp;</small></div>
         <div class="ls-tile"><span>בסוף הערב</span><b data-ls-end>—</b><small>&nbsp;</small></div>
         <div class="ls-tile ls-res"><span>רווח / הפסד</span><b data-ls-res>—</b><small data-ls-res-l>&nbsp;</small></div>
       </div>
@@ -15131,6 +15137,7 @@ function attachHandlers(){
   });
   app.querySelectorAll("#ls-buyin-input").forEach(el => el.oninput = () => {
     leaveBuyinDraft[nav.gameId + ":" + viewedPid()] = el.value;
+    const be = app.querySelector("[data-ls-bi-err]"); if (be) be.innerHTML = "&nbsp;";
   });
   // ticking "סיימתי את הערב" puts the cursor in the amount, so the keyboard comes up right away
   app.querySelectorAll("[data-leave-arm]").forEach(el => el.onchange = () => {
@@ -15461,10 +15468,11 @@ function attachHandlers(){
     if (endReporterOn(g0, pid) && (leaveBuyinDraft[key] || "").trim() !== "") {
       const have = Math.round(g0.buyins.filter(b => b.playerId === pid).reduce((s, b) => s + b.amount, 0) * 100) / 100;
       const want = Math.round((parseFloat(leaveBuyinDraft[key]) || 0) * 100) / 100;
-      if (want < have) { showAlert(`סך הקניות (₪${want}) קטן ממה שנרשם (₪${have}).`); return; }
+      const biErr = msg => { const e = app.querySelector("[data-ls-bi-err]"), i = document.getElementById("ls-buyin-input"); if (e) e.textContent = msg; if (i) { try { i.focus({preventScroll: true}); } catch(x) { i.focus(); } } };
+      if (want < have) { biErr(`קטן ממה שנרשם (₪${have})`); return; }
       if (want > have && !buyinMakeable(want - have, getCommunity(g0.communityId))) {
         const al = [...new Set(getBuyinAmounts(getCommunity(g0.communityId)).map(Number))].sort((a, b) => a - b).map(a => "₪" + a).join(", ");
-        showAlert(`הסכום שהוספת (₪${Math.round((want - have) * 100) / 100}) לא מורכב מסכומי הקנייה של המועדון (${al}). בדקו את סך הקניות.`); return;
+        biErr(`הסכום לא מורכב מסכומי הקנייה (${al}) - בדקו את סך הקניות`); return;
       }
       if (want > have) {
         const units = splitIntoBuyinUnits(want - have, getCommunity(g0.communityId));
@@ -17806,7 +17814,7 @@ window.addEventListener("popstate", async () => {
     return;
   }
   // the end-of-night screen stays until "אישור" or unticking
-  if (leaveScreenPid()) { topUpHistory(); showAlert((getGame(nav.gameId) || {}).closed ? "הערב נסגר - הזינו את הסכום ולחצו \"אישור\"." : "כדי לצאת: לחצו \"אישור\", או בטלו את הסימון של סיום הערב.", 4000); return; }
+  if (leaveScreenPid() && !reporterOnlyScreen(getGame(nav.gameId))) { topUpHistory(); showAlert((getGame(nav.gameId) || {}).closed ? "הערב נסגר - הזינו את הסכום ולחצו \"אישור\"." : "כדי לצאת: לחצו \"אישור\", או בטלו את הסימון של סיום הערב.", 4000); return; }
   if (nav.screen === "table") {
     // back through the tabs first (e.g. שולחן -> משחק, Back -> שולחן again)
     if (tabBack.gid === nav.gameId) {
