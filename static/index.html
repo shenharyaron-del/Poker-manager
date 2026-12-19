@@ -8979,6 +8979,10 @@ function renderLiveResultsTab(g, c){
   }).join("");
   return `<div class="res-st live-res"><div class="res-st-title">תוצאות - מי שיצא עד עכשיו</div>${list}
     ${payBox ? `<div style="margin-top:14px;">${payBox}</div>` : ""}
+    ${(myPlayerId && myPlayerId in (g.cashouts || {})) ? `<fieldset class="leave-frame night-recap" style="margin-top:14px;text-align:right;font-size:18px;"><legend>סיכום הערב</legend><div class="night-recap-body">${nightSummaryHtml(g, myPlayerId,
+      (g.buyins || []).filter(b => b.playerId === myPlayerId),
+      (g.events || []).filter(e => e.type === "buyin_deleted" && e.playerId === myPlayerId).map(e => ({ts: e.ts, amount: e.amount, actorName: e.actorName})),
+      false)}</div></fieldset>` : ""}
 </div>`;
 }
 // Set by a finger swipe between the tabs (see attachTabSwipe): the next page slides in from
