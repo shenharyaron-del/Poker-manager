@@ -10812,7 +10812,7 @@ function renderPlayerScreen(gameId){
       onId: notStarted ? null : pid, attr: canActForOthers(g) && !notStarted ? "data-pp-view" : "data-pp-noview",
       // The table's admins (and tonight's treasurer) act for someone else - for them the frame says so.
       legend: notStarted ? `יושבים בשולחן (${(g.seats || []).filter(Boolean).length})` : canActForOthers(g) ? g2("בחר שחקן כדי לפעול בשמו", "בחרי שחקן כדי לפעול בשמו") : "",
-      under: id => (!(id in (g.cashouts || {})) && endReporterOn(g, id)) ? `<span class="pp-ci-amt">&nbsp;</span>` : !(id in (g.cashouts || {})) ? `<span class="pp-ci-amt">₪${Math.round((totals[id] || 0) * 100) / 100}</span>`
+      under: id => (!(id in (g.cashouts || {})) && endReporterOn(g, id)) ? `<span class="pp-ci-amt" title="ימלא בסוף הערב" style="opacity:.6;">✎</span>` : !(id in (g.cashouts || {})) ? `<span class="pp-ci-amt">₪${Math.round((totals[id] || 0) * 100) / 100}</span>`
         : (gameTreasurer(g) ? iAmTreasurer(g) : isAdminView) ? `<span class="pp-ci-return" role="button" data-admin-return-to-game="${id}">${RETURN_ICON}<span class="ret-txt">החזר</span></span>`
         : `<span class="pp-ci-out">יצא</span>`,
     });
