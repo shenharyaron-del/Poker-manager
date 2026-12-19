@@ -8981,11 +8981,13 @@ function renderLiveResultsTab(g, c){
     const open = ((g.cashouts[pid] || {}).amount || 0) - bought + ((c.settlementDefault || "direct") === "direct" ? directPaidNet(g, pid) : 0);
     const rest = Math.max(0, Math.round(-open * 100) / 100);
     payNowRest[k] = rest;
+    // nothing (left) to pay, or nobody to pay: the section goes - the transfers frame says what was done
+    if (rest < 0.5 || !Object.keys(payNowSuggest(g, pid, rest, payNowRecipients(g, pid)).alloc).length) return "";
     return payNowHtml(g, c, pid, rest, pid !== myPlayerId, true);
   }).join("");
   return `<div class="res-st live-res"><div class="res-st-title">תוצאות - מי שיצא עד עכשיו</div>${list}
     ${payBox ? `<div style="margin-top:14px;">${payBox}</div>` : ""}
-    ${(myPlayerId && myPlayerId in (g.cashouts || {})) ? transfersFrameFor(g, c, myPlayerId) : ""}
+    ${(myPlayerId && myPlayerId in (g.cashouts || {})) ? transfersFrameFor(g, c, myPlayerId, true) : ""}
     ${(myPlayerId && myPlayerId in (g.cashouts || {})) ? `<fieldset class="leave-frame night-recap" style="margin-top:14px;text-align:right;font-size:18px;"><legend>סיכום הערב</legend><div class="night-recap-body">${nightSummaryHtml(g, myPlayerId,
       (g.buyins || []).filter(b => b.playerId === myPlayerId),
       (g.events || []).filter(e => e.type === "buyin_deleted" && e.playerId === myPlayerId).map(e => ({ts: e.ts, amount: e.amount, actorName: e.actorName})),
@@ -10329,16 +10331,16 @@ let undoRebuyTimer = null;
 // a chips → ₪ converter in the end-of-evening area.
 const EASY_CHIP_RATIOS = [1, 2, 10, 100];
 // The "העברות" frame: every transfer recorded to or from this player tonight, in time order.
-function transfersFrameFor(g, c, pid){
+function transfersFrameFor(g, c, pid, all){
   const myPlayerId = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
   const isFemale = playerId => playerIsFemale(g, c, playerId);
   const playerNameOf = (id) => esc((g.players.find(pl => pl.id === id) || {}).name || "שחקן");
   const myPaymentsIn = (g.playerPayments||[]).filter(pp => pp.toPlayerId === pid);
   const myPaymentsOut = (g.playerPayments||[]).filter(pp => pp.fromPlayerId === pid);
-  const transferRows = [
+  const transferRows = (all ? (g.playerPayments || []).map(pp => ({pp})) : [
     ...myPaymentsIn.map(pp => ({pp, dir: "in"})),
     ...myPaymentsOut.map(pp => ({pp, dir: "out"})),
-  ].sort((a, b) => (a.pp.ts || 0) - (b.pp.ts || 0)).map(({pp}) => {
+  ]).sort((a, b) => (a.pp.ts || 0) - (b.pp.ts || 0)).map(({pp}) => {
     // one wording for both directions: "{who} העביר {amount} שח ל{whom}" - "אתה/את העברת" when it
     // was me, "לך" when it came to me
     const meId = myPlayerId;
