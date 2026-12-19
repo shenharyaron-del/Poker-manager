@@ -10559,7 +10559,7 @@ function renderPlayerScreen(gameId){
   const reporterToggle = (!viewingOther && !cashedOut && !nightClosedLock && (g.seats || []).includes(pid)) ? `
     <label class="lv-arm lv-reporter"><input type="checkbox" data-endreport-toggle="${pid}" ${endReporterOn(g, pid)?'checked':''}><span>אעדכן בסוף הערב את סך הקניות והסכום ביציאה</span></label>` : "";
   const leaveHtml = `
-    ${reporterToggle}
+    ${leaveScreenPid() === pid ? reporterToggle : ""}
     <label class="lv-arm">
       <input type="checkbox" data-leave-arm ${armed?'checked':''} ${(nightClosedLock||reporter)?'disabled':''}>
       <span>${viewingOther && p ? `<bdi>${esc(p.name)}</bdi> ${playerIsFemale(g, c, pid) ? "סיימה" : "סיים"} את הערב` : "סיימתי את הערב"}</span>
@@ -10807,6 +10807,7 @@ function renderPlayerScreen(gameId){
           if (tr) return `<div class="tr-strip info">${TREASURER_ICON}<span>${playerIsFemale(g, c, tr) ? "גיזברית" : "גיזבר"} הערב: <b><bdi>${esc(tableShortName(g, tr))}</bdi></b></span>${isAdminView ? `<button type="button" class="tr-clear" data-treasurer-clear>הסר מגיזברות</button>` : ""}</div>`;
           return "";
         })()}
+        ${reporterToggle ? `<div class="tr-strip">${reporterToggle}</div>` : ""}
         ${(notStarted && !cashedOut && canStartGame) ? `<button type="button" class="btn btn-primary btn-block gs-start${(g.seats || []).filter(Boolean).length >= 4 ? " cta-glow" : ""}" data-start-game="${g.id}">${icon('check')} תחילת משחק</button>` : ""}
         ${actStrip}
         <div class="pp-mode-wrap${carouselHtml ? " has-car" : ""}${modeBtns.length ? " has-btn" + (modeBtns.length > 1 ? " has-btn2" : "") : ""}">
@@ -10828,7 +10829,6 @@ function renderPlayerScreen(gameId){
       ${(cashedOut || armed || notStarted) ? "" : canHandleMoney(g) ? `<fieldset class="leave-frame rb-frame"><legend>ריביי${forName}</legend>${rebuyHtml}</fieldset>`
         : buyinTimelineHtml(g, c, myBuyins)}
       ${transfersFrameHtml}
-      ${(notStarted && !armed && reporterToggle) ? `<fieldset class="leave-frame lv-frame">${reporterToggle}</fieldset>` : ""}
       ${(cashedOut || (notStarted && !armed) || !canEndNightFor(g, pid)) ? "" : `<fieldset class="leave-frame lv-frame${armed?' lv-frame-top':''}">${leaveHtml}</fieldset>`}
       ${adminPlayerActions}
       ${(showClosedToggle && !notStarted) ? `<div class="night-closed-row" style="display:flex;justify-content:center;margin-top:0;flex-shrink:0;"><label class="night-closed-toggle" data-toggle-end-night="${g.id}"><input type="checkbox" ${g.closed?'checked':''} onclick="return false;"><span>ערב סגור</span></label></div>` : ""}
