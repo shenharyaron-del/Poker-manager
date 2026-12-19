@@ -9195,7 +9195,7 @@ function render(){
   // menu has "התקנת האפליקציה" anyway.
   const installChip = menuHead ? "" : installChipHtml();
   document.documentElement.classList.toggle("has-install-chip", !!installChip);
-  const cornerBtn = menuHead ? (leaveScreenPid() ? "" : `<button type="button" class="theme-toggle game-menu-btn" data-game-menu>☰ תפריט</button>`) : themeToggleHtml();
+  const cornerBtn = menuHead ? ((leaveScreenPid() && !(crumbGame && reporterOnlyScreen(crumbGame))) ? "" : `<button type="button" class="theme-toggle game-menu-btn" data-game-menu>☰ תפריט</button>`) : themeToggleHtml();
   html = screenTag.replace(/^<div class="screen-tag"/, installChip ? '<div class="screen-tag with-install"' : '<div class="screen-tag"').replace(/<\/div>$/, cornerBtn + installChip + '</div>') + html;
   // Away from the table at a game I sat at that's still going - whether I'm still playing
   // or already left it: a bar at the bottom with a quick way back to each of them. Taps go
