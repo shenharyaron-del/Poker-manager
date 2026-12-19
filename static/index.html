@@ -10772,7 +10772,7 @@ function renderPlayerScreen(gameId){
         ${nav ? `<button type="button" class="ls-arrow ls-next" data-ls-go="${esc(step(1))}" aria-label="השחקן הבא"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>` : ""}</div>`;
       })()}
       <div class="ls-tiles" data-ls-buyin="${buyinTotal}">
-        <div class="ls-tile"><span>קנייה</span><div class="ls-amt">${endReporterOn(g, pid) ? `<input type="number" inputmode="decimal" autocomplete="off" id="ls-buyin-input" class="ls-buyin-input" value="${esc(leaveBuyinDraft[pickKey] ?? Math.round(buyinTotal * 100) / 100)}" style="width:5.5em;font-size:20px;text-align:center;font-weight:700;">` : canFixBuyins(g, pid) ? `<button type="button" class="co-edit-pen" data-fix-buyins="${pid}" title="תיקון סכום הקנייה" aria-label="תיקון סכום הקנייה">✎</button>` : ""}${endReporterOn(g, pid) ? "" : `<b>₪${Math.round(buyinTotal * 100) / 100}</b>`}</div><small>&nbsp;</small></div>
+        <div class="ls-tile"><span>קנייה</span><div class="ls-amt">${endReporterOn(g, pid) ? `<input type="number" inputmode="decimal" autocomplete="off" id="ls-buyin-input" class="ls-buyin-input" placeholder="${Math.round(buyinTotal * 100) / 100}" value="${esc(leaveBuyinDraft[pickKey] ?? '')}" style="width:5.5em;font-size:20px;text-align:center;font-weight:700;">` : canFixBuyins(g, pid) ? `<button type="button" class="co-edit-pen" data-fix-buyins="${pid}" title="תיקון סכום הקנייה" aria-label="תיקון סכום הקנייה">✎</button>` : ""}${endReporterOn(g, pid) ? "" : `<b>₪${Math.round(buyinTotal * 100) / 100}</b>`}</div><small>&nbsp;</small></div>
         <div class="ls-tile"><span>בסוף הערב</span><b data-ls-end>—</b><small>&nbsp;</small></div>
         <div class="ls-tile ls-res"><span>רווח / הפסד</span><b data-ls-res>—</b><small data-ls-res-l>&nbsp;</small></div>
       </div>
@@ -15114,16 +15114,19 @@ function attachHandlers(){
   app.querySelectorAll("[data-endreport-toggle]").forEach(el => el.onchange = async () => {
     const gameId = nav.gameId, pid = el.dataset.endreportToggle, on = el.checked;
     const type = on ? "end_report_on" : "end_report_off";
+    // the keyboard needs a focus inside this tap: park it on a throw-away field, hand it over after the render
+    let tmp = null;
+    if (on && gameStarted(getGame(gameId))) { tmp = document.createElement("input"); tmp.type = "number"; tmp.style.cssText = "position:fixed;top:0;left:0;opacity:0;width:1px;height:1px;"; document.body.appendChild(tmp); try { tmp.focus({preventScroll: true}); } catch(e) {} }
     try {
       if (USE_RELATIONAL_API) await v2AddGameEvent(gameId, type, pid, myIdentity.name);
       else await mutateAndSave(() => logGameEvent(getGame(gameId), type, pid, myIdentity.name));
     } catch(e) { showAlert("שמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); }
     delete leaveBuyinDraft[gameId + ":" + pid];
     render();
+    if (tmp) { const t = document.getElementById("ls-buyin-input"); if (t) { try { t.focus({preventScroll: true}); } catch(e) { t.focus(); } } tmp.remove(); }
   });
   app.querySelectorAll("#ls-buyin-input").forEach(el => el.oninput = () => {
     leaveBuyinDraft[nav.gameId + ":" + viewedPid()] = el.value;
-    const box = app.querySelector(".ls-tiles"); if (box) box.dataset.lsBuyin = parseFloat(el.value) || 0;
   });
   // ticking "סיימתי את הערב" puts the cursor in the amount, so the keyboard comes up right away
   app.querySelectorAll("[data-leave-arm]").forEach(el => el.onchange = () => {
@@ -15218,7 +15221,7 @@ function attachHandlers(){
     if (lsOpenedFor !== lsKey) {
       lsOpenedFor = lsKey;
       const ae = document.activeElement;
-      if (!(ae && ae.matches && ae.matches("input[type=number]"))) setTimeout(() => { const a = document.getElementById("lv-amount"); if (a && !a.disabled) { try { a.focus({preventScroll: true}); } catch(e) { a.focus(); } } }, 0);
+      if (!(ae && ae.matches && ae.matches("input[type=number]"))) setTimeout(() => { const a = document.getElementById("ls-buyin-input") || document.getElementById("lv-amount"); if (a && !a.disabled) { try { a.focus({preventScroll: true}); } catch(e) { a.focus(); } } }, 0);
     }
     const lsTiles = () => {
       const box = app.querySelector(".ls-tiles"), a = document.getElementById("lv-amount");
@@ -15226,7 +15229,7 @@ function attachHandlers(){
       const raw = a.value;
       const endEl = box.querySelector("[data-ls-end]"), resEl = box.querySelector("[data-ls-res]"), resL = box.querySelector("[data-ls-res-l]"), tile = box.querySelector(".ls-res");
       if (raw === "" || isNaN(parseFloat(raw))) { endEl.textContent = "—"; resEl.textContent = "—"; resL.innerHTML = "&nbsp;"; tile.classList.remove("win", "loss"); return; }
-      const end = Math.round(parseFloat(raw) * 100) / 100, bi = document.getElementById("ls-buyin-input"), res = Math.round((end - (bi ? (parseFloat(bi.value) || 0) : (parseFloat(box.dataset.lsBuyin) || 0))) * 100) / 100;
+      const end = Math.round(parseFloat(raw) * 100) / 100, bi = document.getElementById("ls-buyin-input"), res = Math.round((end - ((bi && bi.value.trim() !== "") ? (parseFloat(bi.value) || 0) : (parseFloat(box.dataset.lsBuyin) || 0))) * 100) / 100;
       endEl.textContent = "₪" + end;
       resEl.textContent = "₪" + Math.abs(res);
       resL.textContent = res > 0 ? "רווח" : res < 0 ? "הפסד" : "מאוזן";
@@ -15237,7 +15240,7 @@ function attachHandlers(){
     // the keyboard stays up: leaving the amount / a count for anywhere but another of them puts
     // the focus straight back on the last one (unticking or "אישור" close the screen anyway)
     const lsField = i => i.id ? "#" + i.id : i.dataset.lvType ? `[data-lv-type="${i.dataset.lvType}"]` : null;
-    lsScroll.addEventListener("focusin", e => { if (e.target.matches("input[type=number]")) lsLastField = lsField(e.target) || lsLastField; });
+    lsScroll.addEventListener("focusin", e => { if (e.target.matches("input[type=number]")) { lsLastField = lsField(e.target) || lsLastField; try { e.target.select(); } catch(err) {} } });
     lsScroll.addEventListener("focusout", () => setTimeout(() => {
       if (!leaveScreenPid() || modal || document.querySelector(".custom-confirm")) return;
       const ae = document.activeElement;
@@ -15450,7 +15453,7 @@ function attachHandlers(){
     const rounded = Math.round(amount * 100) / 100;
     // an end-of-night reporter also states their total buy-ins: the difference is recorded first
     const g0 = getGame(gameId);
-    if (endReporterOn(g0, pid) && leaveBuyinDraft[key] !== undefined) {
+    if (endReporterOn(g0, pid) && (leaveBuyinDraft[key] || "").trim() !== "") {
       const have = Math.round(g0.buyins.filter(b => b.playerId === pid).reduce((s, b) => s + b.amount, 0) * 100) / 100;
       const want = Math.round((parseFloat(leaveBuyinDraft[key]) || 0) * 100) / 100;
       if (want < have) { showAlert(`סך הקניות (₪${want}) קטן ממה שנרשם (₪${have}).`); return; }
