@@ -8846,6 +8846,21 @@ function isSeatedInGame(g){
 // "סיים את הערב" ticked (and no amount yet): the end-of-night screen - its own page, no menu
 // and no tabs, left only by unticking or by "אישור" (or once someone else enters the amount).
 // Returns the player it's for, else null.
+// A player who said they'll report their total buy-ins and what they leave with at the end of
+// the night (events end_report_on / end_report_off - the last one for the player wins).
+function endReporterOn(g, pid){
+  let on = false;
+  (g.events || []).forEach(e => { if (e.playerId === pid) { if (e.type === "end_report_on") on = true; else if (e.type === "end_report_off") on = false; } });
+  return on;
+}
+// What the pot counts for a player: a reporter still at the table counts only with the first buy-in.
+function potBuyinsOf(g){
+  const seen = {};
+  return (g.buyins || []).slice().sort((a, b) => (a.ts || 0) - (b.ts || 0)).reduce((sum, b) => {
+    if (endReporterOn(g, b.playerId) && !(b.playerId in (g.cashouts || {}))) { if (seen[b.playerId]) return sum; seen[b.playerId] = 1; }
+    return sum + b.amount;
+  }, 0);
+}
 function leaveScreenPid(){
   if (nav.screen !== "table" || tableSubView !== "player") return null;
   const g = getGame(nav.gameId);
@@ -8854,7 +8869,7 @@ function leaveScreenPid(){
   const pid = (playerViewTarget && playerViewTarget !== "__tools__" && g.players.some(pl => pl.id === playerViewTarget) && canActForOthers(g)) ? playerViewTarget : mine;
   if (!pid || pid in (g.cashouts || {}) || !(g.seats || []).includes(pid) || !canEndNightFor(g, pid)) return null;
   // a closed night ("ערב סגור") ticks the box for everyone still at the table
-  return (leaveArmed[g.id + ":" + pid] || g.closed) ? pid : null;
+  return (leaveArmed[g.id + ":" + pid] || g.closed || (endReporterOn(g, pid) && gameStarted(g))) ? pid : null;
 }
 // A closed night: tonight's treasurer (or, with none, a table admin) steps between everyone
 // still at the table on the end-of-night screen. The players still in, in seat order.
@@ -10253,6 +10268,7 @@ function hintReplace(i, onFocus){
 let lsOpenedFor = null;   // the end-of-night screen last opened ("gameId:playerId") - see its auto-focus
 let lsLastField = null;   // the end-of-night screen: the field the keyboard stays on
 let coEditFor = null;   // "gameId:playerId" whose end-of-night amount is being fixed (the ✎ by it)
+const leaveBuyinDraft = {};
 const rebuyPick = {}, leaveArmed = {}, leaveAmountDraft = {}, rebuyCancelOpen = {}, leaveChipsDraft = {};
 // Chip pictures already checked for being square (saved before chips were cut round).
 const squareChipImages = {};
@@ -10301,7 +10317,7 @@ function renderPlayerScreen(gameId){
   // uses), not from any manual "who did you pay" selection.
   const seatedIdsForSettlement = (g.seats||[]).filter(Boolean);
   const allCashedOutForSettlement = seatedIdsForSettlement.length > 0 && seatedIdsForSettlement.every(sid => sid in g.cashouts);
-  const totalBuyinsForSettlement = g.buyins.reduce((s,b)=>s+b.amount,0);
+  const totalBuyinsForSettlement = potBuyinsOf(g);
   const totalCashedOutForSettlement = Object.values(g.cashouts).reduce((s,co)=>s+co.amount,0);
   const potBalancedForSettlement = Math.abs(totalBuyinsForSettlement - totalCashedOutForSettlement) <= 5;
   const mySettlementTxns = (cashedOut && allCashedOutForSettlement && potBalancedForSettlement)
@@ -10538,10 +10554,14 @@ function renderPlayerScreen(gameId){
   // A closed night (admin's "ערב סגור") forces everyone still at the table into the
   // end-of-evening state: box ticked and locked, rebuys hidden.
   const nightClosedLock = !!g.closed;
-  const armed = nightClosedLock || !!leaveArmed[pickKey];
+  const reporter = !cashedOut && endReporterOn(g, pid) && gameStarted(g);
+  const armed = nightClosedLock || reporter || !!leaveArmed[pickKey];
+  const reporterToggle = (!viewingOther && !cashedOut && !nightClosedLock && (g.seats || []).includes(pid)) ? `
+    <label class="lv-arm lv-reporter"><input type="checkbox" data-endreport-toggle="${pid}" ${endReporterOn(g, pid)?'checked':''}><span>אעדכן בסוף הערב את סך הקניות והסכום ביציאה</span></label>` : "";
   const leaveHtml = `
+    ${reporterToggle}
     <label class="lv-arm">
-      <input type="checkbox" data-leave-arm ${armed?'checked':''} ${nightClosedLock?'disabled':''}>
+      <input type="checkbox" data-leave-arm ${armed?'checked':''} ${(nightClosedLock||reporter)?'disabled':''}>
       <span>${viewingOther && p ? `<bdi>${esc(p.name)}</bdi> ${playerIsFemale(g, c, pid) ? "סיימה" : "סיים"} את הערב` : "סיימתי את הערב"}</span>
       <span class="lv-line"></span>
     </label>
@@ -10606,7 +10626,7 @@ function renderPlayerScreen(gameId){
       ${(() => {
         // The pot as it stands - what was bought in, what's already been taken out by players
         // who left, and what should still be on the table. Updates as others leave.
-        const inTotal = g.buyins.reduce((sum,b) => sum + b.amount, 0);
+        const inTotal = potBuyinsOf(g);
         const outTotal = Object.values(g.cashouts||{}).reduce((sum,co) => sum + (co.amount||0), 0);
         const left = Math.round((inTotal - outTotal) * 100) / 100;
         const stillIn = (g.seats||[]).filter(id => id && !(id in (g.cashouts||{}))).length;
@@ -10678,7 +10698,7 @@ function renderPlayerScreen(gameId){
       const rp = (c.roster || []).find(r => r.id === id);
       const photo = rp && getPlayerPhoto(rp);
       const nb = (g.buyins || []).filter(bi => bi.playerId === id).length;
-      return `<span class="pp-me-av" style="${photo ? `background-image:url('${photo}');` : `background:url('/static/logo-watermark.png') center/112% no-repeat,linear-gradient(135deg,#46566f,#14213a);`}">${nb > 1 ? `<span class="pp-ci-rb" data-rb="${Math.min(nb - 1, 6)}" title="${nb - 1} ריביי">${nb - 1}</span>` : ""}${(g.cashouts || {})[id] ? chipsIconHtml(g, id, "cc-av", "span") : ""}</span>`;
+      return `<span class="pp-me-av" style="${photo ? `background-image:url('${photo}');` : `background:url('/static/logo-watermark.png') center/112% no-repeat,linear-gradient(135deg,#46566f,#14213a);`}">${nb > 1 && !(endReporterOn(g, id) && !(id in (g.cashouts || {}))) ? `<span class="pp-ci-rb" data-rb="${Math.min(nb - 1, 6)}" title="${nb - 1} ריביי">${nb - 1}</span>` : ""}${(g.cashouts || {})[id] ? chipsIconHtml(g, id, "cc-av", "span") : ""}</span>`;
     };
     if (viewingOther && me && !soloPick) {
       // framed with "הקש לחזור אליך" on its border, so it's clear how to get back
@@ -10728,7 +10748,7 @@ function renderPlayerScreen(gameId){
       onId: notStarted ? null : pid, attr: canActForOthers(g) && !notStarted ? "data-pp-view" : "data-pp-noview",
       // The table's admins (and tonight's treasurer) act for someone else - for them the frame says so.
       legend: notStarted ? `יושבים בשולחן (${(g.seats || []).filter(Boolean).length})` : canActForOthers(g) ? g2("בחר שחקן כדי לפעול בשמו", "בחרי שחקן כדי לפעול בשמו") : "",
-      under: id => !(id in (g.cashouts || {})) ? `<span class="pp-ci-amt">₪${Math.round((totals[id] || 0) * 100) / 100}</span>`
+      under: id => (!(id in (g.cashouts || {})) && endReporterOn(g, id)) ? `<span class="pp-ci-amt">&nbsp;</span>` : !(id in (g.cashouts || {})) ? `<span class="pp-ci-amt">₪${Math.round((totals[id] || 0) * 100) / 100}</span>`
         : (gameTreasurer(g) ? iAmTreasurer(g) : isAdminView) ? `<span class="pp-ci-return" role="button" data-admin-return-to-game="${id}">${RETURN_ICON}<span class="ret-txt">החזר</span></span>`
         : `<span class="pp-ci-out">יצא</span>`,
     });
@@ -10752,7 +10772,7 @@ function renderPlayerScreen(gameId){
         ${nav ? `<button type="button" class="ls-arrow ls-next" data-ls-go="${esc(step(1))}" aria-label="השחקן הבא"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>` : ""}</div>`;
       })()}
       <div class="ls-tiles" data-ls-buyin="${buyinTotal}">
-        <div class="ls-tile"><span>קנייה</span><div class="ls-amt">${canFixBuyins(g, pid) ? `<button type="button" class="co-edit-pen" data-fix-buyins="${pid}" title="תיקון סכום הקנייה" aria-label="תיקון סכום הקנייה">✎</button>` : ""}<b>₪${Math.round(buyinTotal * 100) / 100}</b></div><small>&nbsp;</small></div>
+        <div class="ls-tile"><span>קנייה</span><div class="ls-amt">${endReporterOn(g, pid) ? `<input type="number" inputmode="decimal" autocomplete="off" id="ls-buyin-input" class="ls-buyin-input" value="${esc(leaveBuyinDraft[pickKey] ?? Math.round(buyinTotal * 100) / 100)}" style="width:5.5em;font-size:20px;text-align:center;font-weight:700;">` : canFixBuyins(g, pid) ? `<button type="button" class="co-edit-pen" data-fix-buyins="${pid}" title="תיקון סכום הקנייה" aria-label="תיקון סכום הקנייה">✎</button>` : ""}${endReporterOn(g, pid) ? "" : `<b>₪${Math.round(buyinTotal * 100) / 100}</b>`}</div><small>&nbsp;</small></div>
         <div class="ls-tile"><span>בסוף הערב</span><b data-ls-end>—</b><small>&nbsp;</small></div>
         <div class="ls-tile ls-res"><span>רווח / הפסד</span><b data-ls-res>—</b><small data-ls-res-l>&nbsp;</small></div>
       </div>
@@ -11417,7 +11437,7 @@ function playersCarouselHtml(key, g, c, ids, {onId = null, meId = null, attr, un
     const nBuys = (g.buyins || []).filter(bi => bi.playerId === id).length;   // more than one: a small "+N" rebuys badge
     const photo = (rp && getPlayerPhoto(rp)) || "/static/logo-watermark.png";
     return `<button type="button" class="pp-ci${id === onId ? " on" : ""}${id === meId ? " me" : ""}${out ? " out" : ""}" ${attr}="${id}">${id === gameTreasurer(g) ? TREASURER_TAG : ""}
-      <span class="pp-ci-av" style="background-image:url('${photo}')">${nBuys > 1 ? `<span class="pp-ci-rb" data-rb="${Math.min(nBuys - 1, 6)}" title="${nBuys - 1} ריביי">${nBuys - 1}</span>` : ""}${out && (g.cashouts || {})[id] ? chipsIconHtml(g, id, "cc-av", "span") : ""}</span>
+      <span class="pp-ci-av" style="background-image:url('${photo}')">${nBuys > 1 && !(endReporterOn(g, id) && !(id in (g.cashouts || {}))) ? `<span class="pp-ci-rb" data-rb="${Math.min(nBuys - 1, 6)}" title="${nBuys - 1} ריביי">${nBuys - 1}</span>` : ""}${out && (g.cashouts || {})[id] ? chipsIconHtml(g, id, "cc-av", "span") : ""}</span>
       <bdi class="pp-ci-name">${esc(tableShortName(g, id))}</bdi>${under ? under(id) : ""}</button>`;
   };
   const items = rowIds.map(itemHtml).join("");
@@ -15089,6 +15109,21 @@ function attachHandlers(){
     render();
   });
   app.querySelectorAll("[data-rb-cancel-toggle]").forEach(el => el.onclick = () => { const k = nav.gameId + ":" + viewedPid(); rebuyCancelOpen[k] = !rebuyCancelOpen[k]; render(); });
+  // "אעדכן בסוף הערב..." - saved as an event, so every device sees it
+  app.querySelectorAll("[data-endreport-toggle]").forEach(el => el.onchange = async () => {
+    const gameId = nav.gameId, pid = el.dataset.endreportToggle, on = el.checked;
+    const type = on ? "end_report_on" : "end_report_off";
+    try {
+      if (USE_RELATIONAL_API) await v2AddGameEvent(gameId, type, pid, myIdentity.name);
+      else await mutateAndSave(() => logGameEvent(getGame(gameId), type, pid, myIdentity.name));
+    } catch(e) { showAlert("שמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); }
+    delete leaveBuyinDraft[gameId + ":" + pid];
+    render();
+  });
+  app.querySelectorAll("#ls-buyin-input").forEach(el => el.oninput = () => {
+    leaveBuyinDraft[nav.gameId + ":" + viewedPid()] = el.value;
+    const box = app.querySelector(".ls-tiles"); if (box) box.dataset.lsBuyin = parseFloat(el.value) || 0;
+  });
   // ticking "סיימתי את הערב" puts the cursor in the amount, so the keyboard comes up right away
   app.querySelectorAll("[data-leave-arm]").forEach(el => el.onchange = () => {
     leaveArmed[nav.gameId + ":" + viewedPid()] = el.checked; render();
@@ -15190,7 +15225,7 @@ function attachHandlers(){
       const raw = a.value;
       const endEl = box.querySelector("[data-ls-end]"), resEl = box.querySelector("[data-ls-res]"), resL = box.querySelector("[data-ls-res-l]"), tile = box.querySelector(".ls-res");
       if (raw === "" || isNaN(parseFloat(raw))) { endEl.textContent = "—"; resEl.textContent = "—"; resL.innerHTML = "&nbsp;"; tile.classList.remove("win", "loss"); return; }
-      const end = Math.round(parseFloat(raw) * 100) / 100, res = Math.round((end - (parseFloat(box.dataset.lsBuyin) || 0)) * 100) / 100;
+      const end = Math.round(parseFloat(raw) * 100) / 100, bi = document.getElementById("ls-buyin-input"), res = Math.round((end - (bi ? (parseFloat(bi.value) || 0) : (parseFloat(box.dataset.lsBuyin) || 0))) * 100) / 100;
       endEl.textContent = "₪" + end;
       resEl.textContent = "₪" + Math.abs(res);
       resL.textContent = res > 0 ? "רווח" : res < 0 ? "הפסד" : "מאוזן";
@@ -15412,6 +15447,23 @@ function attachHandlers(){
     const amount = parseFloat(raw);
     if (isNaN(amount) || amount < 0) { showAlert("הזינו את סכום הז'יטונים שנשארו (0 אם לא נשאר כלום)."); return; }
     const rounded = Math.round(amount * 100) / 100;
+    // an end-of-night reporter also states their total buy-ins: the difference is recorded first
+    const g0 = getGame(gameId);
+    if (endReporterOn(g0, pid) && leaveBuyinDraft[key] !== undefined) {
+      const have = Math.round(g0.buyins.filter(b => b.playerId === pid).reduce((s, b) => s + b.amount, 0) * 100) / 100;
+      const want = Math.round((parseFloat(leaveBuyinDraft[key]) || 0) * 100) / 100;
+      if (want < have) { showAlert(`סך הקניות (₪${want}) קטן ממה שנרשם (₪${have}).`); return; }
+      if (want > have) {
+        const units = splitIntoBuyinUnits(want - have, getCommunity(g0.communityId));
+        el.disabled = true; showButtonLoading(el);
+        try {
+          for (const u of units) {
+            if (USE_RELATIONAL_API) await v2AddBuyin(gameId, uid(), pid, u, myIdentity.name);
+            else await mutateAndSave(() => { getGame(gameId).buyins.push({id: uid(), playerId: pid, amount: u, ts: Date.now(), actorName: myIdentity.name}); });
+          }
+        } catch(e) { showAlert("שמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); el.disabled = false; render(); return; }
+      }
+    }
     el.disabled = true;
     showButtonLoading(el);
     if (USE_RELATIONAL_API) {
@@ -15428,7 +15480,7 @@ function attachHandlers(){
         maybeAutoCloseNight(freshG);
       });
     }
-    delete leaveArmed[key]; delete leaveAmountDraft[key]; delete leaveChipsDraft[key]; delete leaveTypeCounts[key];
+    delete leaveArmed[key]; delete leaveAmountDraft[key]; delete leaveChipsDraft[key]; delete leaveTypeCounts[key]; delete leaveBuyinDraft[key];
     // a closed night, the treasurer going round the table: on to the next one still in
     const gNow = getGame(gameId), before = (gNow.seats || []).filter(Boolean), rest = lsNavList(gNow);
     // (my own amount: back to my own screen, as when only I'm done - not on to the others)
