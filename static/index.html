@@ -11502,8 +11502,8 @@ function playersCarouselHtml(key, g, c, ids, {onId = null, meId = null, attr, un
     const rp = c.roster.find(r => r.id === id);
     const nBuys = (g.buyins || []).filter(bi => bi.playerId === id).length;   // more than one: a small "+N" rebuys badge
     const photo = (rp && getPlayerPhoto(rp)) || "/static/logo-watermark.png";
-    // someone who reports at the end of the night fills in their own numbers: the treasurer can't pick them
-    const locked = !out && endReporterOn(g, id) && id !== meId && iAmTreasurer(g);
+    // someone who reports at the end of the night fills in their own numbers: nobody else can pick them (not the treasurer, nor on behalf)
+    const locked = !out && endReporterOn(g, id) && id !== meId;
     return `<button type="button" class="pp-ci${id === onId ? " on" : ""}${id === meId ? " me" : ""}${out ? " out" : ""}${locked ? " locked" : ""}" ${locked ? "" : `${attr}="${id}"`}>${id === gameTreasurer(g) ? TREASURER_TAG : ""}
       <span class="pp-ci-av" style="background-image:url('${photo}')">${nBuys > 1 && !(endReporterOn(g, id) && !(id in (g.cashouts || {}))) ? `<span class="pp-ci-rb" data-rb="${Math.min(nBuys - 1, 6)}" title="${nBuys - 1} ריביי">${nBuys - 1}</span>` : ""}${out && (g.cashouts || {})[id] ? chipsIconHtml(g, id, "cc-av", "span") : ""}</span>
       <bdi class="pp-ci-name">${esc(tableShortName(g, id))}</bdi>${under ? under(id) : ""}</button>`;
