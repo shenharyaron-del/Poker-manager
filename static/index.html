@@ -5554,7 +5554,7 @@ function payNowSuggest(g, pid, rest, recips){
   return {alloc, left: Math.max(0, left), order: cand.map(x => x.r.id)};
 }
 // forOther: I cashed someone else out - the list is only shown (they pay from their own phone).
-function payNowHtml(g, c, pid, rest, forOther){
+function payNowHtml(g, c, pid, rest, forOther, rowMark){
   const key = g.id + ":" + pid;
   payNowRest[key] = rest;
   const open = payNowOpen.has(key);
@@ -5577,7 +5577,7 @@ function payNowHtml(g, c, pid, rest, forOther){
     const meta = r.left ? `<span class="pn-meta">(${fem ? "יצאה" : "יצא"} ₪${Math.round(r.won != null ? r.won : r.toGet)})</span>` : "";
     const ic = playerBitLink(g, r.id) ? bitTapIcon(15) : playerNoBit(g, r.id) ? payboxNameIcon(15) : "";
     const noBit = playerNoBit(g, r.id);
-    const act = forOther ? "" : (noBit
+    const act = forOther ? (rowMark ? `<button type="button" class="btn btn-sm btn-blue" style="padding:4px 10px;font-size:15px;" data-pn-record="${r.id}" data-pn-pid="${pid}" data-amt="${amt}">סמן ששולם</button>` : "") : (noBit
       ? `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue pn-pb" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:15px;text-decoration:none;" data-pn-pay="${r.id}" data-pn-pid="${pid}" data-amt="${amt}"><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</a>`
       : `<a href="${esc(playerBitLink(g, r.id) || "bit://")}" class="btn btn-sm" style="${btnSt}text-decoration:none;" data-pn-pay="${r.id}" data-pn-pid="${pid}" data-amt="${amt}">${playerBitLink(g, r.id) ? bitTapIcon(16) : `<img src="/static/bit-icon.png" style="height:16px;width:auto;display:block;">`} ביט</a>`);
     return `<div class="pn-row"><span class="pn-who"><bdi class="pn-nm">${esc(r.name)}</bdi>${meta}${ic}</span>
@@ -8973,9 +8973,15 @@ function renderLiveResultsTab(g, c){
       <span class="amt${r.profit > 0.005 ? " pos" : ""}" style="color:${profitColor(r.profit)};">₪${Math.abs(r.profit)}</span></div>`;
   }).join("") + playingRows;
   // the "who to pay now" list opened from the player screen's note shows here, under the results
-  const payBox = [...payNowOpen].filter(k => k.startsWith(g.id + ":") && payNowRest[k] != null).map(k => {
+  const payBox = [...payNowOpen].filter(k => k.startsWith(g.id + ":")).map(k => {
     const pid = k.slice(g.id.length + 1);
-    return payNowHtml(g, c, pid, payNowRest[k], pid !== myPlayerId);
+    if (!(pid in (g.cashouts || {}))) return "";
+    // what's still to pay, worked out afresh (so it follows each payment made from here)
+    const bought = (g.buyins || []).filter(b => b.playerId === pid).reduce((t, b) => t + b.amount, 0);
+    const open = ((g.cashouts[pid] || {}).amount || 0) - bought + ((c.settlementDefault || "direct") === "direct" ? directPaidNet(g, pid) : 0);
+    const rest = Math.max(0, Math.round(-open * 100) / 100);
+    payNowRest[k] = rest;
+    return payNowHtml(g, c, pid, rest, pid !== myPlayerId, true);
   }).join("");
   return `<div class="res-st live-res"><div class="res-st-title">תוצאות - מי שיצא עד עכשיו</div>${list}
     ${payBox ? `<div style="margin-top:14px;">${payBox}</div>` : ""}
