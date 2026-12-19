@@ -785,6 +785,9 @@ html.theme-light .menu-sec{color:#9a5f12;}
 .ls-title{font-size:14px;font-weight:700;color:var(--muted);}
 .ls-name{font-size:26px;font-weight:800;color:var(--text);line-height:1.2;}
 .ls-for{font-size:13px;font-weight:600;color:var(--muted);}
+.ls-bi-counts{margin:-6px 0 12px;}
+.ls-bi-title{text-align:center;color:var(--muted);font-size:14px;margin-bottom:4px;}
+.ls-bi-counts .lv-types input{width:100%;box-sizing:border-box;text-align:center;font-size:20px;padding:5px;}
 .ls-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px;}
 .ls-tile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px 8px;border-radius:14px;border:1px solid var(--frame-c,var(--gold));background:var(--card);}
 .ls-tile span{font-size:13px;color:var(--muted);font-weight:600;}
@@ -10268,7 +10271,7 @@ function hintReplace(i, onFocus){
 let lsOpenedFor = null;   // the end-of-night screen last opened ("gameId:playerId") - see its auto-focus
 let lsLastField = null;   // the end-of-night screen: the field the keyboard stays on
 let coEditFor = null;   // "gameId:playerId" whose end-of-night amount is being fixed (the ✎ by it)
-const leaveBuyinDraft = {};
+const leaveBuyinDraft = {}, leaveBuyinCounts = {};
 const rebuyPick = {}, leaveArmed = {}, leaveAmountDraft = {}, rebuyCancelOpen = {}, leaveChipsDraft = {};
 // Chip pictures already checked for being square (saved before chips were cut round).
 const squareChipImages = {};
@@ -10776,6 +10779,13 @@ function renderPlayerScreen(gameId){
         <div class="ls-tile"><span>בסוף הערב</span><b data-ls-end>—</b><small>&nbsp;</small></div>
         <div class="ls-tile ls-res"><span>רווח / הפסד</span><b data-ls-res>—</b><small data-ls-res-l>&nbsp;</small></div>
       </div>
+      ${endReporterOn(g, pid) ? (() => {
+        const amts = [...new Set(getBuyinAmounts(c).map(Number).filter(u => u > 0))].sort((a, b) => a - b), cnt = leaveBuyinCounts[pickKey] || {};
+        return `<div class="ls-bi-counts"><div class="ls-bi-title">או לפי כמות קניות</div><div class="lv-types" style="grid-template-columns:repeat(${amts.length},1fr);">
+          ${amts.map(a => `<span class="lv-type-noimg">₪${a}</span>`).join("")}
+          ${amts.map(a => `<input type="number" inputmode="numeric" autocomplete="off" min="0" placeholder="0" data-bi-count="${a}" value="${esc(String(cnt[a] ?? ""))}">`).join("")}
+        </div></div>`;
+      })() : ""}
       <fieldset class="leave-frame lv-frame lv-frame-top">${leaveHtml}</fieldset>
       ${g.closed
         ? `<p class="ls-hint">הערב נסגר - הזינו את סכום הז'יטונים ולחצו "אישור"</p>${pid !== (myIdentity.myPlayers || {})[g.communityId] ? `<div style="text-align:center;margin-top:2px"><button type="button" class="lb-cancel" data-ls-close>סגור מסך</button></div>` : ""}${isTableAdmin(g, c) && (g.seats || []).filter(s => s && !(s in (g.cashouts || {}))).length > 1 ? `<div style="text-align:center;margin-top:2px"><button type="button" class="lb-cancel ls-reopen" data-ls-reopen="${g.id}">ביטול סגירת הערב</button></div>` : ""}`
@@ -15121,11 +15131,22 @@ function attachHandlers(){
       if (USE_RELATIONAL_API) await v2AddGameEvent(gameId, type, pid, myIdentity.name);
       else await mutateAndSave(() => logGameEvent(getGame(gameId), type, pid, myIdentity.name));
     } catch(e) { showAlert("שמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); }
-    delete leaveBuyinDraft[gameId + ":" + pid];
+    delete leaveBuyinDraft[gameId + ":" + pid]; delete leaveBuyinCounts[gameId + ":" + pid];
     render();
     if (tmp) { const t = document.getElementById("ls-buyin-input"); if (t) { try { t.focus({preventScroll: true}); } catch(e) { t.focus(); } } tmp.remove(); }
   });
+  app.querySelectorAll("[data-bi-count]").forEach(el => el.oninput = () => {
+    const key = nav.gameId + ":" + viewedPid(), cnt = leaveBuyinCounts[key] || (leaveBuyinCounts[key] = {});
+    cnt[el.dataset.biCount] = el.value;
+    const inp = document.getElementById("ls-buyin-input");
+    const any = Object.values(cnt).some(v => String(v).trim() !== "");
+    const sum = Object.entries(cnt).reduce((t, [a, n]) => t + (parseFloat(a) || 0) * (parseFloat(n) || 0), 0);
+    leaveBuyinDraft[key] = any ? String(Math.round(sum * 100) / 100) : "";
+    if (inp) inp.value = leaveBuyinDraft[key];
+  });
   app.querySelectorAll("#ls-buyin-input").forEach(el => el.oninput = () => {
+    const key0 = nav.gameId + ":" + viewedPid();
+    delete leaveBuyinCounts[key0]; app.querySelectorAll("[data-bi-count]").forEach(i => i.value = "");
     leaveBuyinDraft[nav.gameId + ":" + viewedPid()] = el.value;
   });
   // ticking "סיימתי את הערב" puts the cursor in the amount, so the keyboard comes up right away
@@ -15239,7 +15260,7 @@ function attachHandlers(){
     lsTiles();
     // the keyboard stays up: leaving the amount / a count for anywhere but another of them puts
     // the focus straight back on the last one (unticking or "אישור" close the screen anyway)
-    const lsField = i => i.id ? "#" + i.id : i.dataset.lvType ? `[data-lv-type="${i.dataset.lvType}"]` : null;
+    const lsField = i => i.id ? "#" + i.id : i.dataset.biCount ? `[data-bi-count="${i.dataset.biCount}"]` : i.dataset.lvType ? `[data-lv-type="${i.dataset.lvType}"]` : null;
     lsScroll.addEventListener("focusin", e => { if (e.target.matches("input[type=number]")) { lsLastField = lsField(e.target) || lsLastField; try { e.target.select(); } catch(err) {} } });
     lsScroll.addEventListener("focusout", () => setTimeout(() => {
       if (!leaveScreenPid() || modal || document.querySelector(".custom-confirm")) return;
@@ -15484,7 +15505,7 @@ function attachHandlers(){
         maybeAutoCloseNight(freshG);
       });
     }
-    delete leaveArmed[key]; delete leaveAmountDraft[key]; delete leaveChipsDraft[key]; delete leaveTypeCounts[key]; delete leaveBuyinDraft[key];
+    delete leaveArmed[key]; delete leaveAmountDraft[key]; delete leaveChipsDraft[key]; delete leaveTypeCounts[key]; delete leaveBuyinDraft[key]; delete leaveBuyinCounts[key];
     // a closed night, the treasurer going round the table: on to the next one still in
     const gNow = getGame(gameId), before = (gNow.seats || []).filter(Boolean), rest = lsNavList(gNow);
     // (my own amount: back to my own screen, as when only I'm done - not on to the others)
