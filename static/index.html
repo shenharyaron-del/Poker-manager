@@ -788,6 +788,7 @@ html.theme-light .menu-sec{color:#9a5f12;}
 .ls-bi-err{margin:-8px 0 10px;text-align:center;color:#ef4444;font-weight:700;font-size:15px;line-height:1.25;}
 .ls-bi-err:empty{display:none;}
 html.theme-light .live-res .amt.pos{color:#15803d!important;}
+.must-fill{border-width:2px!important;box-shadow:0 0 0 3px rgba(212,175,55,.4),0 0 14px rgba(212,175,55,.5);}
 .ls-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px;}
 .ls-tile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px 8px;border-radius:14px;border:1px solid var(--frame-c,var(--gold));background:var(--card);}
 .ls-tile span{font-size:13px;color:var(--muted);font-weight:600;}
@@ -1244,6 +1245,7 @@ html:not(.theme-light) .bit-open-link{color:#7cc4ff;}
 .bit-steps-more{margin:4px 0;font-size:15px;}
 .bit-steps-more summary{cursor:pointer;color:var(--gold);font-weight:700;}
 .ls-amt{display:flex;align-items:center;justify-content:center;gap:2px;direction:rtl;}
+.ls-tile .ls-amt:has(.ls-buyin-input){width:100%;padding:0 4px;box-sizing:border-box;}
 .ls-tile .co-edit-pen{font-size:17px;padding:0 2px;}
 .fb-note{color:#b91c1c;font-size:15px;font-weight:700;text-align:center;margin:0 0 12px;line-height:1.45;}
 html:not(.theme-light) .fb-note{color:#fda4af;}
@@ -10634,7 +10636,7 @@ function renderPlayerScreen(gameId){
         <div style="flex:1;min-width:0;">
           <div class="lv-amount-label" style="color:var(--muted);font-size:16px;margin-bottom:4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">סכום הז'יטונים שנשארו</div>
           <div style="position:relative;">
-            <input type="number" inputmode="decimal" autocomplete="off" id="lv-amount" placeholder="0" value="${esc(leaveAmountDraft[pickKey] || '')}" ${armed?'':'disabled'} style="width:100%;box-sizing:border-box;padding:7px 30px 7px 8px;font-size:22px;border-radius:12px;border:1px solid var(--gold);background:var(--input);color:var(--text);">
+            <input type="number" inputmode="decimal" autocomplete="off" id="lv-amount"${endReporterOn(g, pid) ? ' class="must-fill"' : ''} placeholder="0" value="${esc(leaveAmountDraft[pickKey] || '')}" ${armed?'':'disabled'} style="width:100%;box-sizing:border-box;padding:7px 30px 7px 8px;font-size:22px;border-radius:12px;border:1px solid var(--gold);background:var(--input);color:var(--text);">
             <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:20px;">₪</span>
           </div>
         </div>
@@ -10834,7 +10836,7 @@ function renderPlayerScreen(gameId){
         ${nav ? `<button type="button" class="ls-arrow ls-next" data-ls-go="${esc(step(1))}" aria-label="השחקן הבא"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>` : ""}</div>`;
       })()}
       <div class="ls-tiles" data-ls-buyin="${buyinTotal}">
-        <div class="ls-tile"><span>קנייה</span><div class="ls-amt">${endReporterOn(g, pid) ? `<input type="number" inputmode="decimal" autocomplete="off" id="ls-buyin-input" class="ls-buyin-input" placeholder="${Math.round(buyinTotal * 100) / 100}" value="${esc(leaveBuyinDraft[pickKey] ?? '')}" style="width:5.5em;font-size:20px;text-align:center;font-weight:700;">` : canFixBuyins(g, pid) ? `<button type="button" class="co-edit-pen" data-fix-buyins="${pid}" title="תיקון סכום הקנייה" aria-label="תיקון סכום הקנייה">✎</button>` : ""}${endReporterOn(g, pid) ? "" : `<b>₪${Math.round(buyinTotal * 100) / 100}</b>`}</div><small>&nbsp;</small></div>
+        <div class="ls-tile"><span>קנייה</span><div class="ls-amt">${endReporterOn(g, pid) ? `<input type="number" inputmode="decimal" autocomplete="off" id="ls-buyin-input" class="ls-buyin-input must-fill" placeholder="${Math.round(buyinTotal * 100) / 100}" value="${esc(leaveBuyinDraft[pickKey] ?? '')}" style="width:100%;box-sizing:border-box;padding:7px 8px;font-size:22px;border-radius:12px;border:1px solid var(--gold);background:var(--input);color:var(--text);text-align:center;">` : canFixBuyins(g, pid) ? `<button type="button" class="co-edit-pen" data-fix-buyins="${pid}" title="תיקון סכום הקנייה" aria-label="תיקון סכום הקנייה">✎</button>` : ""}${endReporterOn(g, pid) ? "" : `<b>₪${Math.round(buyinTotal * 100) / 100}</b>`}</div><small>&nbsp;</small></div>
         <div class="ls-tile"><span>בסוף הערב</span><b data-ls-end>—</b><small>&nbsp;</small></div>
         <div class="ls-tile ls-res"><span>רווח / הפסד</span><b data-ls-res>—</b><small data-ls-res-l>&nbsp;</small></div>
       </div>
