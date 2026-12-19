@@ -15005,7 +15005,11 @@ function attachHandlers(){
     const mine = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
     if (!(await showConfirm(g2("להיות גיזבר הערב? רק אתה תבצע ריביי", "להיות גיזברית הערב? רק את תבצעי ריביי") + " וביטול ריביי לכל השחקנים.\nכל שחקן יוכל לסיים את הערב בעצמו, או שאתה הגיזבר תסיים עבורו."))) return;
     el.disabled = true;
-    try { await v2SetTreasurer(g.id, mine); }
+    try {
+      await v2SetTreasurer(g.id, mine);
+      // the treasurer sees everyone: the ח layout by default
+      playerListMode = "arch"; try { localStorage.setItem("poker-player-mode", "arch"); } catch(e3) {}
+    }
     catch(e) {
       showAlert(String(e && e.message || "").includes("already") ? "מישהו אחר כבר גיזבר הערב." : "שמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב.");
       try { await reloadV2Data(); } catch(e2) {}
