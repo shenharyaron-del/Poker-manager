@@ -8985,6 +8985,7 @@ function renderLiveResultsTab(g, c){
   }).join("");
   return `<div class="res-st live-res"><div class="res-st-title">תוצאות - מי שיצא עד עכשיו</div>${list}
     ${payBox ? `<div style="margin-top:14px;">${payBox}</div>` : ""}
+    ${(myPlayerId && myPlayerId in (g.cashouts || {})) ? transfersFrameFor(g, c, myPlayerId) : ""}
     ${(myPlayerId && myPlayerId in (g.cashouts || {})) ? `<fieldset class="leave-frame night-recap" style="margin-top:14px;text-align:right;font-size:18px;"><legend>סיכום הערב</legend><div class="night-recap-body">${nightSummaryHtml(g, myPlayerId,
       (g.buyins || []).filter(b => b.playerId === myPlayerId),
       (g.events || []).filter(e => e.type === "buyin_deleted" && e.playerId === myPlayerId).map(e => ({ts: e.ts, amount: e.amount, actorName: e.actorName})),
@@ -10327,6 +10328,31 @@ let undoRebuyTimer = null;
 // Ratios easy enough to convert in your head (1 ₪ = 1/2/10/100 chips) - any other one gets
 // a chips → ₪ converter in the end-of-evening area.
 const EASY_CHIP_RATIOS = [1, 2, 10, 100];
+// The "העברות" frame: every transfer recorded to or from this player tonight, in time order.
+function transfersFrameFor(g, c, pid){
+  const myPlayerId = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
+  const isFemale = playerId => playerIsFemale(g, c, playerId);
+  const playerNameOf = (id) => esc((g.players.find(pl => pl.id === id) || {}).name || "שחקן");
+  const myPaymentsIn = (g.playerPayments||[]).filter(pp => pp.toPlayerId === pid);
+  const myPaymentsOut = (g.playerPayments||[]).filter(pp => pp.fromPlayerId === pid);
+  const transferRows = [
+    ...myPaymentsIn.map(pp => ({pp, dir: "in"})),
+    ...myPaymentsOut.map(pp => ({pp, dir: "out"})),
+  ].sort((a, b) => (a.pp.ts || 0) - (b.pp.ts || 0)).map(({pp}) => {
+    // one wording for both directions: "{who} העביר {amount} שח ל{whom}" - "אתה/את העברת" when it
+    // was me, "לך" when it came to me
+    const meId = myPlayerId;
+    const from = pp.fromPlayerId === meId ? g2("אתה העברת", "את העברת") : `<bdi>${playerNameOf(pp.fromPlayerId)}</bdi> ${isFemale(pp.fromPlayerId) ? "העבירה" : "העביר"}`;
+    const to = pp.toPlayerId === meId ? "לך" : `ל<bdi>${playerNameOf(pp.toPlayerId)}</bdi>`;
+    // my own outgoing transfer: open Bit / PayBox on the recipient again (nothing is recorded twice)
+    const again = (pp.fromPlayerId === meId && pp.amount > 0) ? (playerNoBit(g, pp.toPlayerId)
+      ? `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-copy-amount="${pp.amount}" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:14px;text-decoration:none;"><img src="/static/paybox-icon.png" style="height:14px;width:auto;display:block;"> שוב</a>`
+      : `<a href="${esc(playerBitLink(g, pp.toPlayerId) || "bit://")}" class="btn btn-sm" data-copy-amount="${pp.amount}" style="background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:14px;text-decoration:none;"><img src="/static/bit-icon.png" style="height:14px;width:auto;display:block;"> שוב</a>`) : "";
+    return `<div class="tf-row"><span class="tf-t">${pp.ts ? fmtTime(pp.ts) : ""}</span><span class="tf-n">${from} <b>${pp.amount} שח</b> ${to}</span>${again}</div>`;
+  }).join("");
+  const transfersFrameHtml = transferRows ? `<fieldset class="leave-frame tf-frame"><legend>העברות</legend>${transferRows}<div class="tf-note">ההעברות נשמרות ויחושבו בסוף הערב</div></fieldset>` : "";
+  return transfersFrameHtml;
+}
 function renderPlayerScreen(gameId){
   const g = getGame(gameId);
   if (!g) return missingGameHtml();
@@ -10389,22 +10415,7 @@ function renderPlayerScreen(gameId){
   const paymentNotesHtml = "";   // (the transfers list below says it all)
   // Every transfer recorded to or from this player tonight, in time order, shown above the
   // rebuy / end-of-night frames whatever state the player is in (playing, out, back again).
-  const transferRows = [
-    ...myPaymentsIn.map(pp => ({pp, dir: "in"})),
-    ...myPaymentsOut.map(pp => ({pp, dir: "out"})),
-  ].sort((a, b) => (a.pp.ts || 0) - (b.pp.ts || 0)).map(({pp}) => {
-    // one wording for both directions: "{who} העביר {amount} שח ל{whom}" - "אתה/את העברת" when it
-    // was me, "לך" when it came to me
-    const meId = myPlayerId;
-    const from = pp.fromPlayerId === meId ? g2("אתה העברת", "את העברת") : `<bdi>${playerNameOf(pp.fromPlayerId)}</bdi> ${isFemale(pp.fromPlayerId) ? "העבירה" : "העביר"}`;
-    const to = pp.toPlayerId === meId ? "לך" : `ל<bdi>${playerNameOf(pp.toPlayerId)}</bdi>`;
-    // my own outgoing transfer: open Bit / PayBox on the recipient again (nothing is recorded twice)
-    const again = (pp.fromPlayerId === meId && pp.amount > 0) ? (playerNoBit(g, pp.toPlayerId)
-      ? `<a href="https://links.payboxapp.com" class="btn btn-sm btn-blue" data-copy-amount="${pp.amount}" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:14px;text-decoration:none;"><img src="/static/paybox-icon.png" style="height:14px;width:auto;display:block;"> שוב</a>`
-      : `<a href="${esc(playerBitLink(g, pp.toPlayerId) || "bit://")}" class="btn btn-sm" data-copy-amount="${pp.amount}" style="background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;font-size:14px;text-decoration:none;"><img src="/static/bit-icon.png" style="height:14px;width:auto;display:block;"> שוב</a>`) : "";
-    return `<div class="tf-row"><span class="tf-t">${pp.ts ? fmtTime(pp.ts) : ""}</span><span class="tf-n">${from} <b>${pp.amount} שח</b> ${to}</span>${again}</div>`;
-  }).join("");
-  const transfersFrameHtml = transferRows ? `<fieldset class="leave-frame tf-frame"><legend>העברות</legend>${transferRows}<div class="tf-note">ההעברות נשמרות ויחושבו בסוף הערב</div></fieldset>` : "";
+  const transfersFrameHtml = transfersFrameFor(g, c, pid);
   let cashedOutInfoHtml = "";
   if (cashedOut) {
     const finalChipsForInfo = (g.cashouts[pid]||{}).amount || 0;
@@ -15462,6 +15473,8 @@ function attachHandlers(){
     // request is queued so it survives the switch to the payment app
     queueResultPay({kind: "pay", gameId: nav.gameId, id: uid(), from: el.dataset.pnPid, to, amount: amt, app: el.classList.contains("pn-pb") ? "paybox" : "bit"});
     if (payNowSel[k]) delete payNowSel[k][to];
+    // on the results tab the payment section closes once Bit / PayBox was tapped - the "העברות" frame shows the transfer
+    if (tableSubView === "results") { payNowOpen.delete(k); payNowTapped.delete(k); }
     setTimeout(render, 400);
   });
   app.querySelectorAll("[data-pn-record]").forEach(el => el.onclick = async () => {
