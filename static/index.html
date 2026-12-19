@@ -785,6 +785,8 @@ html.theme-light .menu-sec{color:#9a5f12;}
 .ls-title{font-size:14px;font-weight:700;color:var(--muted);}
 .ls-name{font-size:26px;font-weight:800;color:var(--text);line-height:1.2;}
 .ls-for{font-size:13px;font-weight:600;color:var(--muted);}
+.ls-bi-err{margin:-8px 0 10px;text-align:center;color:#ef4444;font-weight:700;font-size:15px;line-height:1.25;}
+.ls-bi-err:empty{display:none;}
 .ls-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px;}
 .ls-tile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px 8px;border-radius:14px;border:1px solid var(--frame-c,var(--gold));background:var(--card);}
 .ls-tile span{font-size:13px;color:var(--muted);font-weight:600;}
@@ -10786,10 +10788,11 @@ function renderPlayerScreen(gameId){
         ${nav ? `<button type="button" class="ls-arrow ls-next" data-ls-go="${esc(step(1))}" aria-label="השחקן הבא"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>` : ""}</div>`;
       })()}
       <div class="ls-tiles" data-ls-buyin="${buyinTotal}">
-        <div class="ls-tile"><span>קנייה</span><div class="ls-amt">${endReporterOn(g, pid) ? `<input type="number" inputmode="decimal" autocomplete="off" id="ls-buyin-input" class="ls-buyin-input" placeholder="${Math.round(buyinTotal * 100) / 100}" value="${esc(leaveBuyinDraft[pickKey] ?? '')}" style="width:5.5em;font-size:20px;text-align:center;font-weight:700;">` : canFixBuyins(g, pid) ? `<button type="button" class="co-edit-pen" data-fix-buyins="${pid}" title="תיקון סכום הקנייה" aria-label="תיקון סכום הקנייה">✎</button>` : ""}${endReporterOn(g, pid) ? "" : `<b>₪${Math.round(buyinTotal * 100) / 100}</b>`}</div><small${endReporterOn(g, pid) ? ' data-ls-bi-err style="color:#ef4444;font-weight:700;white-space:normal;line-height:1.2;"' : ""}>&nbsp;</small></div>
+        <div class="ls-tile"><span>קנייה</span><div class="ls-amt">${endReporterOn(g, pid) ? `<input type="number" inputmode="decimal" autocomplete="off" id="ls-buyin-input" class="ls-buyin-input" placeholder="${Math.round(buyinTotal * 100) / 100}" value="${esc(leaveBuyinDraft[pickKey] ?? '')}" style="width:5.5em;font-size:20px;text-align:center;font-weight:700;">` : canFixBuyins(g, pid) ? `<button type="button" class="co-edit-pen" data-fix-buyins="${pid}" title="תיקון סכום הקנייה" aria-label="תיקון סכום הקנייה">✎</button>` : ""}${endReporterOn(g, pid) ? "" : `<b>₪${Math.round(buyinTotal * 100) / 100}</b>`}</div><small>&nbsp;</small></div>
         <div class="ls-tile"><span>בסוף הערב</span><b data-ls-end>—</b><small>&nbsp;</small></div>
         <div class="ls-tile ls-res"><span>רווח / הפסד</span><b data-ls-res>—</b><small data-ls-res-l>&nbsp;</small></div>
       </div>
+      ${endReporterOn(g, pid) ? `<div class="ls-bi-err" data-ls-bi-err></div>` : ""}
       <fieldset class="leave-frame lv-frame lv-frame-top">${leaveHtml}</fieldset>
       ${g.closed
         ? `<p class="ls-hint">הערב נסגר - הזינו את סכום הז'יטונים ולחצו "אישור"</p>${pid !== (myIdentity.myPlayers || {})[g.communityId] ? `<div style="text-align:center;margin-top:2px"><button type="button" class="lb-cancel" data-ls-close>סגור מסך</button></div>` : ""}${isTableAdmin(g, c) && (g.seats || []).filter(s => s && !(s in (g.cashouts || {}))).length > 1 ? `<div style="text-align:center;margin-top:2px"><button type="button" class="lb-cancel ls-reopen" data-ls-reopen="${g.id}">ביטול סגירת הערב</button></div>` : ""}`
@@ -15137,7 +15140,7 @@ function attachHandlers(){
   });
   app.querySelectorAll("#ls-buyin-input").forEach(el => el.oninput = () => {
     leaveBuyinDraft[nav.gameId + ":" + viewedPid()] = el.value;
-    const be = app.querySelector("[data-ls-bi-err]"); if (be) be.innerHTML = "&nbsp;";
+    const be = app.querySelector("[data-ls-bi-err]"); if (be) be.textContent = "";
   });
   // ticking "סיימתי את הערב" puts the cursor in the amount, so the keyboard comes up right away
   app.querySelectorAll("[data-leave-arm]").forEach(el => el.onchange = () => {
