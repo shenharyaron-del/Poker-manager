@@ -5484,6 +5484,7 @@ function payAppButtonsHtml(g, toPid, amount){
 // of who can still receive money, a checkbox per player, the amount filled in (not
 // editable) and a Bit / PayBox button that opens the app; "אשר" then records the transfer
 // (player_payments, the same rows the results screen's "עבר" ticks use).
+const payNowRest = {};   // the last amount to pay per `${gameId}:${pid}` (the results tab shows the same list)
 let payNowOpen = new Set();   // `${gameId}:${pid}` keys whose list is open
 let payNowTapped = new Set();   // keys where a pay button (Bit / PayBox) was tapped while the list was open
 let payNowSel = {};           // key -> {recipientId: true}
@@ -5554,13 +5555,15 @@ function payNowSuggest(g, pid, rest, recips){
 // forOther: I cashed someone else out - the list is only shown (they pay from their own phone).
 function payNowHtml(g, c, pid, rest, forOther){
   const key = g.id + ":" + pid;
+  payNowRest[key] = rest;
   const open = payNowOpen.has(key);
   const paidOut = Math.round((g.playerPayments || []).filter(pp => pp.fromPlayerId === pid).reduce((t, pp) => t + (pp.amount || 0), 0) * 100) / 100;
   const sug0 = payNowSuggest(g, pid, rest, payNowRecipients(g, pid));
   const canPay = rest >= 0.5 && Object.keys(sug0.alloc).length > 0;   // nothing left to pay (or nobody to pay): no "אפשר לשלם", no link
   if (!open) return !canPay
     ? (paidOut > 0.5 ? `<div class="pn"><div class="pn-note">${forOther ? "שולמו" : "שילמת"} ₪${paidOut}${forOther ? "" : ", תודה ולילה טוב"}</div></div>` : "")
-    : `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">${paidOut > 0.5 ? `${forOther ? "שולמו" : "שילמת"} ₪${paidOut} עד עכשיו, נשאר ₪${Math.round(rest)}. אפשר לשלם עוד. <b class="pn-link">לחצו כאן</b>` : `צריך להמתין שכולם יצאו מהשולחן על מנת שהאפליקציה תחשב העברות.<br><b>אם חייבים, אפשר לשלם כבר עכשיו</b><br><b class="pn-link">לחץ כאן להעברה</b>`}</a></div>`;
+    : paidOut > 0.5 ? `<div class="pn"><a href="#" class="pn-note" data-pn-toggle="${pid}">${forOther ? "שולמו" : "שילמת"} ₪${paidOut} עד עכשיו, נשאר ₪${Math.round(rest)}. אפשר לשלם עוד. <b class="pn-link">לחצו כאן</b></a></div>`
+    : `<div class="pn"><div class="pn-note">ממתין שכולם יצאו מהשולחן כדי שהאפליקציה תחשב העברות. <a href="#" class="pn-link" data-go-results>למסך תוצאות</a></div><a href="#" class="pn-note" data-pn-results="${pid}" style="display:block;margin-top:6px;"><b>אם חייבים, אפשר לשלם כבר עכשיו</b><br><b class="pn-link">לחץ כאן להעברה</b></a></div>`;
   const recips = payNowRecipients(g, pid);
   const {alloc, left} = payNowSuggest(g, pid, rest, recips);
   delete pnLastList[key];
@@ -8955,7 +8958,13 @@ function renderLiveResultsTab(g, c){
       <span class="nm">${esc(r.name)}${isMe ? ` <small>(${g2("אתה", "את")})</small>` : ""}</span>
       <span class="amt" style="color:${profitColor(r.profit)};">₪${Math.abs(r.profit)}</span></div>`;
   }).join("");
+  // the "who to pay now" list opened from the player screen's note shows here, under the results
+  const payBox = [...payNowOpen].filter(k => k.startsWith(g.id + ":") && payNowRest[k] != null).map(k => {
+    const pid = k.slice(g.id.length + 1);
+    return payNowHtml(g, c, pid, payNowRest[k], pid !== myPlayerId);
+  }).join("");
   return `<div class="res-st live-res"><div class="res-st-title">תוצאות - מי שיצא עד עכשיו</div>${list}
+    ${payBox ? `<div style="margin-top:14px;">${payBox}</div>` : ""}
     ${stillIn ? `<div class="c" style="text-align:center;color:var(--muted);font-size:16px;margin-top:14px;">${stillIn === 1 ? "שחקן אחד עדיין משחק" : `${stillIn} שחקנים עדיין משחקים`}</div>` : ""}</div>`;
 }
 // Set by a finger swipe between the tabs (see attachTabSwipe): the next page slides in from
@@ -14994,6 +15003,10 @@ function attachHandlers(){
     tableSubView = "player";
     render();
   });
+  // from the "wait for everyone" note: to the results tab (and, with the second link, with the "who to pay" list under it)
+  const goResults = () => { noteTabLeave("results"); applyTabKey("results"); render(); };
+  app.querySelectorAll("[data-go-results]").forEach(el => el.onclick = e => { e.preventDefault(); goResults(); });
+  app.querySelectorAll("[data-pn-results]").forEach(el => el.onclick = e => { e.preventDefault(); payNowOpen.add(nav.gameId + ":" + el.dataset.pnResults); goResults(); });
   app.querySelectorAll("[data-game-tab]").forEach(el => el.onclick = async () => {
     const t = el.dataset.gameTab;
     if (t !== curTabKey() && !(await pnGuardLeave())) return;
@@ -15510,6 +15523,12 @@ function attachHandlers(){
     if (rest.length && pid !== (myIdentity.myPlayers || {})[gNow.communityId]) {
       const from = before.indexOf(pid), next = before.slice(from + 1).concat(before.slice(0, from)).find(s => rest.includes(s));
       if (next) { playerViewTarget = next === (myIdentity.myPlayers || {})[gNow.communityId] ? null : next; lsLastField = null; render(); return; }
+    }
+    // left with a profit (my own screen): on to the results tab
+    {
+      const gP = getGame(gameId), mineP = (myIdentity.myPlayers || {})[gP.communityId];
+      const boughtP = (gP.buyins || []).filter(b => b.playerId === pid).reduce((t, b) => t + b.amount, 0);
+      if (pid === mineP && rounded - boughtP > 0.005) { noteTabLeave("results"); applyTabKey("results"); }
     }
     render();
     maybeOpenDirectPayAfterCashout(gameId, pid, rounded);
