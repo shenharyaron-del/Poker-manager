@@ -10417,7 +10417,7 @@ function renderPlayerScreen(gameId){
   const paymentNotesHtml = "";   // (the transfers list below says it all)
   // Every transfer recorded to or from this player tonight, in time order, shown above the
   // rebuy / end-of-night frames whatever state the player is in (playing, out, back again).
-  const transfersFrameHtml = transfersFrameFor(g, c, pid, true);
+  const transfersFrameHtml = transfersFrameFor(g, c, pid);
   let cashedOutInfoHtml = "";
   if (cashedOut) {
     const finalChipsForInfo = (g.cashouts[pid]||{}).amount || 0;
