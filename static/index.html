@@ -8905,7 +8905,14 @@ function reporterOnlyScreen(g){
   const pid = leaveScreenPid();
   return !!pid && !g.closed && !leaveArmed[g.id + ":" + pid] && endReporterOn(g, pid);
 }
+// A super admin who isn't playing may still open the player screen of anyone at the table
+// (to watch, and - when no treasurer holds the money - to enter results for them), without sitting down.
+function spectatorScreenOk(g){
+  return !!g && isSuperAdmin() && !isSeatedInGame(g) && g.gameType !== "tournament" && (g.seats || []).some(Boolean);
+}
 function gameTabsScreen(g, c, seated){
+  const spec = !seated && spectatorScreenOk(g);
+  if (spec && !(playerViewTarget && playerViewTarget !== "__tools__" && g.players.some(pl => pl.id === playerViewTarget))) playerViewTarget = (g.seats || []).find(Boolean) || null;
   // going round a closed night, the player on screen entered theirs from their own phone: on
   // to the next one still in - or, once everyone has, back to my own screen
   if (g.closed && playerViewTarget && lsOpenedFor === g.id + ":" + playerViewTarget && playerViewTarget in (g.cashouts || {})) {
@@ -8915,7 +8922,7 @@ function gameTabsScreen(g, c, seated){
     playerViewTarget = next && next !== mine ? next : null;
     lsLastField = null;
   }
-  if (seated && leaveScreenPid() && !reporterOnlyScreen(g)) return `<div class="swipe-page lux-page player-page leave-screen">${renderPlayerScreen(g.id)}</div>`;
+  if ((seated || spec) && leaveScreenPid() && !reporterOnlyScreen(g)) return `<div class="swipe-page lux-page player-page leave-screen">${renderPlayerScreen(g.id)}</div>`;
   const canInvite = hasFreeSeat(g);
   // "תוצאות": from the moment someone has left the table
   const hasResults = Object.keys(g.cashouts || {}).length > 0;
@@ -8935,11 +8942,11 @@ function gameTabsScreen(g, c, seated){
       <div class="game-seg" role="tablist"><span class="seg-pill" aria-hidden="true"></span>${tabs.map(([k, label]) => `<button type="button" class="${tab === k ? "on" : ""}${k === "game" ? " seg-main" : ""}${(k === "invite" && invitePulse) || (k === "game" && gamePulse) ? " tab-hint" : ""}" data-game-tab="${k}">${k === "game" ? icon('user') : ""}${label}</button>`).join("")}</div>
       <button type="button" class="game-stats-btn" data-open-my-stats title="הביצועים שלי" aria-label="הביצועים שלי">${icon('bar')}</button>
     </div>`;
-  const content = tab === "game" ? (seated ? renderPlayerScreen(g.id) : renderUnseatedGameTab(g))
+  const content = tab === "game" ? ((seated || spec) ? renderPlayerScreen(g.id) : renderUnseatedGameTab(g))
     : tab === "invite" ? renderInviteTab(g, c) : tab === "results" ? renderLiveResultsTab(g, c) : renderTable(g.id);
   // acting for someone else no longer turns the page red - the strip at its top and the
   // highlighted player say it (see the player screen)
-  const pageCls = tab === "game" ? " player-page" + (seated && reporterOnlyScreen(g) ? " leave-screen" : "") : "";
+  const pageCls = tab === "game" ? " player-page" + ((seated || spec) && reporterOnlyScreen(g) ? " leave-screen" : "") : "";
   // The tabs row stays put; only the page under it slides (see attachTabSwipe).
   return `<div class="table-swipe-root">
     ${row}
