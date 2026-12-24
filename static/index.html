@@ -789,6 +789,12 @@ html.theme-light .menu-sec{color:#9a5f12;}
 .ls-bi-err:empty{display:none;}
 html.theme-light .live-res .amt.pos{color:#15803d!important;}
 .must-fill{border-width:2px!important;box-shadow:0 0 0 3px rgba(212,175,55,.4),0 0 14px rgba(212,175,55,.5);}
+.st-screen .st-field{display:block;position:relative;margin:0 0 10px;}
+.st-field span{display:block;text-align:center;color:var(--muted);font-size:16px;margin-bottom:4px;}
+.st-field input{width:100%;box-sizing:border-box;padding:7px 30px 7px 8px;font-size:22px;border-radius:12px;border:1px solid var(--gold);background:var(--input);color:var(--text);}
+.st-field i{position:absolute;left:10px;bottom:9px;font-style:normal;color:var(--gold);font-size:20px;}
+.st-res{margin:4px 0 12px;}
+.st-save{width:100%;flex-shrink:0;}
 .ls-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px;}
 .ls-tile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px 8px;border-radius:14px;border:1px solid var(--frame-c,var(--gold));background:var(--card);}
 .ls-tile span{font-size:13px;color:var(--muted);font-weight:600;}
@@ -3683,7 +3689,7 @@ async function v2LoadGameSummary(gameId){
 // everyone's cashed out, even if the numbers don't actually add up yet, and that case still
 // needs the full admin screen's pot-fix tools, not the simple read-only results screen).
 function isGameSettled(g){
-  if (!g.closed) return false;
+  if (!g.closed || isStatsGame(g)) return false;
   // everyone who bought in has entered what they left with - a closed night whose sums happen
   // to balance while someone hasn't yet (the last one still at the table) isn't final
   const cashouts0 = g.cashouts || {};
@@ -4944,14 +4950,14 @@ function buyinMakeable(amount, c){
   for (let t = 1; t <= total; t++) ok[t] = cents.some(u => t >= u && ok[t - u]);
   return ok[total];
 }
-function splitIntoBuyinUnits(amount, c){
+function splitIntoBuyinUnits(amount, c, max = 10){
   const units = [...new Set(getBuyinAmounts(c).map(Number).filter(u => u > 0))].sort((a, b) => a - b);
   const total = Math.round(amount * 100), cents = units.map(u => Math.round(u * 100));
   if (!(total > 0) || !cents.length) return [amount];
   const best = new Array(total + 1).fill(-1), from = new Array(total + 1).fill(0);   // most buy-ins that make exactly this many cents
   best[0] = 0;
   for (let t = 1; t <= total; t++) cents.forEach((u, k) => { if (t >= u && best[t - u] >= 0 && best[t - u] + 1 > best[t]) { best[t] = best[t - u] + 1; from[t] = k; } });
-  if (best[total] < 1 || best[total] > 10) return [amount];
+  if (best[total] < 1 || best[total] > max) return [amount];
   const out = [];
   for (let t = total; t > 0; t -= cents[from[t]]) out.push(units[from[t]]);
   return out;
@@ -6078,6 +6084,7 @@ function canSelfSeat(g){
 // Someone on the table screen who isn't sitting at it (and didn't sit and leave tonight)
 // and belongs to the club - every free seat shows "+" for them, and tapping one seats them.
 function canTakeSeatHere(g){
+  if (isStatsGame(g)) return false;
   if (!g || g.closed || isSeatedInGame(g)) return false;
   const c = getCommunity(g.communityId);
   if (!c) return false;
@@ -6136,7 +6143,7 @@ async function takeSeatAt(g, idx){
 }
 function autoSeatSelf(gameId){
   const g = getGame(gameId);
-  if (!g || g.gameType === "tournament" || g.closed) return;
+  if (!g || g.gameType === "tournament" || isStatsGame(g) || g.closed) return;
   const c = getCommunity(g.communityId);
   if (!c) return;
   const playerId = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
@@ -6427,7 +6434,10 @@ async function autoJoinViaCommunityInvite(communityId){
   });
   render();
 }
-function openModal(m){ if (!isSetupModal(m)) setupDraft = null; modal = m; render(); }
+function openModal(m){
+  // a statistics night has no entry amount to ask for
+  if (m && m.type === "entryBuyin" && !m.group && isStatsGame(getGame(m.gameId))) return;
+  if (!isSetupModal(m)) setupDraft = null; modal = m; render(); }
 function closeModal(){ const back = modal && modal.back; setupDraft = null; modal = back || null; render(); }
 // The community-setup flow (chips / payments / ריביי tabs) keeps unsaved edits from ALL
 // three tabs in one draft while the user switches between them, so the single
@@ -7996,6 +8006,7 @@ function getGame(id){ return state.games.find(g => g.id === id); }
 // actually had a game (2+ players sat, someone finished) - a table its opener never sat at,
 // or sat at alone and left, stays open waiting for players.
 function nightShouldAutoClose(g){
+  if (isStatsGame(g)) return false;
   const seated = (g.seats || []).filter(Boolean), co = g.cashouts || {};
   return seated.length >= 2 && seated.some(pid => pid in co) && seated.filter(pid => !(pid in co)).length <= 1;
 }
@@ -8005,7 +8016,7 @@ function maybeAutoCloseNight(g){
 // Home-screen club card: how many tables the club has, and how many are still open.
 function clubTablesLabel(cid){
   const games = allGameSummaries.length ? allGameSummaries.filter(gs => gs.communityId === cid) : gamesForCommunity(cid);
-  const open = games.filter(g => !g.closed).length;
+  const open = games.filter(g => !g.closed && g.gameType !== "stats").length;
   const total = !games.length ? "אין עדיין שולחנות" : games.length === 1 ? "שולחן אחד" : `${games.length} שולחנות`;
   return total + (open ? ` · ${open === 1 ? "פעיל אחד" : open + " פעילים"}` : "");
 }
@@ -8886,7 +8897,7 @@ function potBuyinsOf(g){
 function leaveScreenPid(){
   if (nav.screen !== "table" || tableSubView !== "player") return null;
   const g = getGame(nav.gameId);
-  if (!g || g.gameType === "tournament") return null;
+  if (!g || g.gameType === "tournament" || isStatsGame(g)) return null;
   const mine = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
   const pid = (playerViewTarget && playerViewTarget !== "__tools__" && g.players.some(pl => pl.id === playerViewTarget) && canActForOthers(g)) ? playerViewTarget : mine;
   if (!pid || pid in (g.cashouts || {}) || !(g.seats || []).includes(pid) || !canEndNightFor(g, pid)) return null;
@@ -8910,6 +8921,104 @@ function reporterOnlyScreen(g){
 function spectatorScreenOk(g){
   return !!g && isSuperAdmin() && !isSeatedInGame(g) && g.gameType !== "tournament" && (g.seats || []).some(Boolean);
 }
+// A "statistics only" night (gameType "stats"): no table money - each player just has a total buy-in
+// and what they ended with. The super admin seats people and fills in anyone; everyone else only their own.
+function isStatsGame(g){ return !!g && g.gameType === "stats"; }
+const statsDraft = {};
+function statsPlayerIds(g){
+  const ids = (g.seats || []).filter(Boolean);
+  Object.keys(g.cashouts || {}).concat((g.buyins || []).map(b => b.playerId)).forEach(id => { if (!ids.includes(id)) ids.push(id); });
+  return ids.filter(id => (g.players || []).some(pl => pl.id === id));
+}
+function statsValues(g, pid){
+  const bought = (g.buyins || []).filter(b => b.playerId === pid).reduce((t, b) => t + b.amount, 0);
+  const co = (g.cashouts || {})[pid];
+  return {buy: bought ? String(Math.round(bought * 100) / 100) : "", end: co ? String(Math.round(co.amount * 100) / 100) : ""};
+}
+function statsResultHtml(buy, end){
+  const has = String(buy).trim() !== "" && String(end).trim() !== "";
+  const res = has ? Math.round(((parseFloat(end) || 0) - (parseFloat(buy) || 0)) * 100) / 100 : null;
+  return {text: res === null ? "—" : "₪" + Math.abs(res), label: res === null ? "" : res > 0 ? "רווח" : res < 0 ? "הפסד" : "מאוזן", cls: res > 0 ? "win" : res < 0 ? "loss" : ""};
+}
+function renderStatsScreen(g, c){
+  const myId = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
+  const admin = isSuperAdmin();
+  const ids = statsPlayerIds(g);
+  let pid = admin ? (ids.includes(playerViewTarget) ? playerViewTarget : (ids.includes(myId) ? myId : ids[0])) : (myId || "__me");
+  if (!pid) return `<div class="player-screen-scroll"><p style="text-align:center;color:var(--muted);font-size:18px;margin-top:30px;">עוד אין שחקנים. הוסיפו אותם בטאב "שולחן".</p></div>`;
+  const row = (g.players || []).find(pl => pl.id === pid) || (c.roster || []).find(r => r.id === pid);
+  const rp = (c.roster || []).find(r => r.id === pid);
+  const photo = (rp && getPlayerPhoto(rp)) || "/static/logo-watermark.png";
+  const name = row ? row.name : (myIdentity.name || "אני");
+  const saved = statsValues(g, pid), d = Object.assign({}, saved, statsDraft[g.id + ":" + pid] || {});
+  const res = statsResultHtml(d.buy, d.end);
+  const carousel = (admin && ids.length > 1) ? playersCarouselHtml("stats:" + g.id, g, c, ids, {onId: pid, meId: myId, attr: "data-stats-pick",
+    under: id => { const v = statsValues(g, id), r = statsResultHtml(v.buy, v.end); return `<span class="pp-ci-amt" style="${r.cls === "win" ? "color:#16a34a;" : r.cls === "loss" ? "color:#dc2626;" : "opacity:.6;"}">${r.text}</span>`; }}) : "";
+  const field = (key, label) => `<label class="st-field"><span>${label}</span><input type="number" inputmode="decimal" min="0" autocomplete="off" data-stats-field="${key}" data-stats-pid="${pid}" placeholder="0" value="${esc(d[key])}"><i>₪</i></label>`;
+  return `<div class="player-screen-scroll st-screen">
+    ${carousel}
+    <div class="ls-head"><span class="ls-av" style="background-image:url('${photo}')"></span><div class="ls-txt"><div class="ls-title">סטטיסטיקה</div><div class="ls-name"><bdi>${esc(name)}</bdi></div></div></div>
+    ${field("buy", "סכום קנייה")}
+    <div class="ls-bi-err" data-st-err></div>
+    ${field("end", "סכום שנשאר בסוף הערב")}
+    <div class="ls-tile ls-res st-res ${res.cls}"><span>רווח / הפסד</span><b data-st-res>${res.text}</b><small data-st-res-l>${res.label || "&nbsp;"}</small></div>
+    <button type="button" class="lv-confirm st-save" data-stats-save="${pid}">שמור</button>
+  </div>`;
+}
+// My own player in this club, made and linked on the first save (like sitting down does).
+async function ensureMyStatsPlayer(g){
+  const c = getCommunity(g.communityId);
+  let pid = myIdentity.myPlayers && myIdentity.myPlayers[c.id];
+  if (pid && c.roster.some(r => r.id === pid)) return pid;
+  if (!myIdentity.name) { showAlert("צריך להזין שם לפני ששומרים."); return null; }
+  let p = findMyRosterRow(c);
+  const taken = !p && nameTakenInClub(c);
+  if (taken) { await requestJoinAs(c, taken, g.id); return null; }
+  if (!p) { p = {id: uid(), name: myIdentity.name}; if (USE_RELATIONAL_API) await v2AddRosterPlayer(c.id, p.id, p.name); else await mutateAndSave(() => { getCommunity(c.id).roster.push({id: p.id, name: p.name}); }); }
+  if (USE_RELATIONAL_API) await v2LinkRosterPlayer(c.id, p.id, myIdentity.id);
+  if (!myIdentity.myPlayers) myIdentity.myPlayers = {};
+  myIdentity.myPlayers[c.id] = p.id;
+  saveIdentity();
+  return p.id;
+}
+async function saveStats(gameId, shownPid, el){
+  const g = getGame(gameId); if (!g) return;
+  const d = Object.assign({}, statsValues(g, shownPid), statsDraft[gameId + ":" + shownPid] || {});
+  const buy = parseFloat(d.buy), end = parseFloat(d.end);
+  if (isNaN(buy) || buy < 0 || isNaN(end) || end < 0) { showAlert("הזינו את סכום הקנייה ואת הסכום שנשאר (0 אם לא נשאר)."); return; }
+  const c0 = getCommunity(g.communityId);
+  if (buy > 0 && !buyinMakeable(buy, c0)) {
+    const e = el.closest(".st-screen").querySelector("[data-st-err]");
+    e.textContent = "הסכום לא מורכב מסכומי הקנייה - בדקו את סך הקניות";
+    const f = el.closest(".st-screen").querySelector('[data-stats-field="buy"]'); f.focus();
+    return;
+  }
+  // the total is that many buy-ins (150 with ₪50 buy-ins = three)
+  const units = buy > 0 ? splitIntoBuyinUnits(buy, c0, 200) : [];
+  el.disabled = true; showButtonLoading(el);
+  try {
+    const pid = shownPid === "__me" ? await ensureMyStatsPlayer(g) : shownPid;
+    if (!pid) { el.disabled = false; render(); return; }
+    const c = getCommunity(g.communityId);
+    const nm = ((g.players || []).find(pl => pl.id === pid) || (c.roster || []).find(r => r.id === pid) || {}).name || myIdentity.name;
+    if (USE_RELATIONAL_API) {
+      await v2FetchWithRetry("PUT", `/games/${gameId}/stats/${pid}`, {buyins: units, cashout: end, name: nm, actorName: myIdentity.name});
+      await v2LoadGameFull(gameId);
+    } else {
+      await mutateAndSave(() => {
+        const f = getGame(gameId);
+        if (!f.players.some(pl => pl.id === pid)) f.players.push({id: pid, name: nm});
+        f.buyins = f.buyins.filter(b => b.playerId !== pid);
+        units.forEach(u => f.buyins.push({id: uid(), playerId: pid, amount: u, ts: Date.now(), actorName: myIdentity.name}));
+        const was = f.cashouts[pid];
+        f.cashouts[pid] = {amount: end, ts: was ? was.ts : Date.now(), arrangedWith: []};
+      });
+    }
+    delete statsDraft[gameId + ":" + shownPid];
+    render();
+    showAlert("נשמר", 1500);
+  } catch(e) { showAlert("שמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); el.disabled = false; render(); }
+}
 function gameTabsScreen(g, c, seated){
   const spec = !seated && spectatorScreenOk(g);
   if (spec && !(playerViewTarget && playerViewTarget !== "__tools__" && g.players.some(pl => pl.id === playerViewTarget))) playerViewTarget = (g.seats || []).find(Boolean) || null;
@@ -8923,9 +9032,11 @@ function gameTabsScreen(g, c, seated){
     lsLastField = null;
   }
   if ((seated || spec) && leaveScreenPid() && !reporterOnlyScreen(g)) return `<div class="swipe-page lux-page player-page leave-screen">${renderPlayerScreen(g.id)}</div>`;
-  const canInvite = hasFreeSeat(g);
+  const stats = isStatsGame(g);
+  if (stats && !isSuperAdmin() && (tableSubView === "table")) tableSubView = "player";
+  const canInvite = stats ? !g.closed : hasFreeSeat(g);
   // "תוצאות": from the moment someone has left the table
-  const hasResults = Object.keys(g.cashouts || {}).length > 0;
+  const hasResults = !stats && Object.keys(g.cashouts || {}).length > 0;
   const tab = tableSubView === "invite" && canInvite ? "invite"
     : tableSubView === "results" && hasResults ? "results"
     : tableSubView === "player" ? "game" : (tableTimelineOn() ? "timeline" : "table");
@@ -8934,7 +9045,7 @@ function gameTabsScreen(g, c, seated){
   const atTable = (g.seats || []).filter(Boolean).length;
   const invitePulse = canInvite && tab !== "invite" && atTable < 2;
   const gamePulse = !invitePulse && tab !== "game";
-  const tabs = [["game", "משחק"], ["table", "שולחן"], ...(hasResults ? [["results", "תוצאות"]] : []), ...(canInvite ? [["invite", "הזמנה"]] : [])];
+  const tabs = [["game", "משחק"], ...(stats && !isSuperAdmin() ? [] : [["table", "שולחן"]]), ...(hasResults ? [["results", "תוצאות"]] : []), ...(canInvite ? [["invite", "הזמנה"]] : [])];
   // "משחק" is where everything that matters happens (rebuys, ending the night) - wider than
   // the rest, with an icon. Shown even before I've sat down (it then points to the seats).
   const row = `
@@ -8942,7 +9053,7 @@ function gameTabsScreen(g, c, seated){
       <div class="game-seg" role="tablist"><span class="seg-pill" aria-hidden="true"></span>${tabs.map(([k, label]) => `<button type="button" class="${tab === k ? "on" : ""}${k === "game" ? " seg-main" : ""}${(k === "invite" && invitePulse) || (k === "game" && gamePulse) ? " tab-hint" : ""}" data-game-tab="${k}">${k === "game" ? icon('user') : ""}${label}</button>`).join("")}</div>
       <button type="button" class="game-stats-btn" data-open-my-stats title="הביצועים שלי" aria-label="הביצועים שלי">${icon('bar')}</button>
     </div>`;
-  const content = tab === "game" ? ((seated || spec) ? renderPlayerScreen(g.id) : renderUnseatedGameTab(g))
+  const content = tab === "game" && stats ? renderStatsScreen(g, c) : tab === "game" ? ((seated || spec) ? renderPlayerScreen(g.id) : renderUnseatedGameTab(g))
     : tab === "invite" ? renderInviteTab(g, c) : tab === "results" ? renderLiveResultsTab(g, c) : renderTable(g.id);
   // acting for someone else no longer turns the page red - the strip at its top and the
   // highlighted player say it (see the player screen)
@@ -9217,7 +9328,7 @@ function render(){
     if (g.gameType === "tournament") { const r = myReg(g); return !g.closed && !!r && !r.bustedAt; }
     // Still mine while I play, and after I've left as long as the night is still going -
     // not closed, or closed but someone hasn't left yet (the club screen calls that "פעיל").
-    return pid && (g.seats || []).includes(pid) && (!(pid in (g.cashouts || {})) || !g.closed || gameStatus(g).key === "active");
+    return !isStatsGame(g) && pid && (g.seats || []).includes(pid) && (!(pid in (g.cashouts || {})) || !g.closed || gameStatus(g).key === "active");
   });
   // Plus open tables in my clubs that I'm not at yet and that still have a free seat (9
   // max) - a quick way to join one. Only tables opened in the last 24 hours (createdAt;
@@ -9721,7 +9832,11 @@ function closedGameAlert(g, c){
 // event; its time is the timeline's 0:00. Until then there's no "סיימתי את הערב" / "ערב
 // סגור", and a rebuy offers to raise the entry instead. A night that's already closed or
 // has someone cashed out counts as started (nights from before the button existed).
-function gameStartEvent(g){ return (g.events || []).find(e => e.type === "game_started") || null; }
+function gameStartEvent(g){
+  // a statistics night starts when it's opened
+  if (isStatsGame(g)) return {type: "game_started", ts: g.createdAt ? new Date(g.createdAt).getTime() : Date.now()};
+  return (g.events || []).find(e => e.type === "game_started") || null;
+}
 function gameStarted(g){ return !!gameStartEvent(g) || !!g.closed || Object.keys(g.cashouts || {}).length > 0; }
 // The moment a night is started or closed (by anyone, on any phone - seen here as the game
 // changing under this screen): everyone at the table lands on their own player screen.
@@ -9743,8 +9858,9 @@ function syncGameStageNav(g){
 //   פעיל          - people still at the table (also after "ערב סגור" until they leave)
 //   קופה לא מאוזנת - everyone's out but the declared chips miss the buy-ins by more than ₪5
 //   הסתיים        - everyone's out and the pot balances
-const GAME_STATUS_COLORS = { waiting: "#2563eb", notStarted: "#d97706", active: "#15803d", unbalanced: "#be123c", done: "#6b7280" };
+const GAME_STATUS_COLORS = { waiting: "#2563eb", notStarted: "#d97706", active: "#15803d", unbalanced: "#be123c", done: "#6b7280", stats: "#7c3aed" };
 function gameStatus(g){
+  if (isStatsGame(g)) return {key: "stats", label: "לסטטיסטיקה"};
   const cashouts = g.cashouts || {};
   const seated = (g.seats || []).filter(Boolean);
   const still = seated.filter(pid => !(pid in cashouts));
@@ -10088,7 +10204,7 @@ function monthlyStandings(communityId, ym, mode){
   const list = Object.values(rows)
     .map(r => ({...r, profit: Math.round(r.profit * 100) / 100, avg: Math.round(r.profit / r.nights)}))
     .sort((a, b) => mode === "avg" ? (b.avg - a.avg || b.nights - a.nights) : b.profit - a.profit);
-  return {list, nights: games.length, mode};
+  return {list, nights: games.filter(g => g.gameType !== "stats" || Object.keys(g.cashouts || {}).length).length, mode};
 }
 // Months (YYYY-MM) this club has game nights in, newest first.
 function clubMonths(communityId){
@@ -12926,6 +13042,7 @@ function renderModal(m){
       <div class="field"><label>שם השולחן</label><input type="text" id="new-game-name" value="${esc(m.name ?? defaultGameName(m.communityId))}" placeholder="${esc(c ? c.name : "")}" onfocus="this.select()" autofocus></div>
       ${canTour && cashOk && tourOk ? `<div class="tm-switch"><button type="button" class="${tourMode ? "" : "on"}" data-newgame-mode="cash">💵 קאש</button><button type="button" class="${tourMode ? "on" : ""}" data-newgame-mode="tour">🏆 טורניר</button></div>` : ""}
       ${!tourMode ? `<p style="color:var(--muted);font-size:16px;margin-top:${canTour ? "-2px" : "-6px"};">אחרי היצירה תוכלו להושיב שחקנים סביב השולחן.</p>
+      ${isSuperAdmin() ? `<label class="checkbox-row" style="cursor:pointer;margin:0 0 12px;"><input type="checkbox" data-newgame-stats ${m.stats ? "checked" : ""}><span class="flex1">משחק לסטטיסטיקה בלבד</span></label>` : ""}
       <button class="btn btn-primary btn-block" data-create-game>פתח שולחן</button>`
       : !clubTour ? `<p class="tour-empty" style="margin:0 0 12px;">עוד לא הוגדר טורניר למועדון - הגדירו אותו בפרופיל המועדון ← 🏆 טורניר.</p>
       <button class="btn btn-primary btn-block" disabled>פתח טורניר</button>`
@@ -14634,7 +14751,7 @@ function attachHandlers(){
     const c = getCommunity(el.dataset.leaveClub);
     const pid = c && myIdentity.myPlayers && myIdentity.myPlayers[c.id];
     if (!pid) return;
-    if (state.games.some(g => g.communityId === c.id && !g.closed && (g.seats || []).includes(pid) && !(pid in (g.cashouts || {})))) {
+    if (state.games.some(g => g.communityId === c.id && !g.closed && !isStatsGame(g) && (g.seats || []).includes(pid) && !(pid in (g.cashouts || {})))) {
       showAlert(`${g2("אתה עדיין יושב", "את עדיין יושבת")} בשולחן פתוח במועדון - צריך קודם לצאת מהשולחן.`);
       return;
     }
@@ -14858,7 +14975,7 @@ function attachHandlers(){
     const g = getGame(nav.gameId);
     if (!extraSeatOpen(g)) return;
     if (canTakeSeatHere(g)) { el.disabled = true; await takeSeatAt(g, EXTRA_SEAT); }
-    else if (isTableAdmin(g, getCommunity(g.communityId))) openModal({type:"pickSeat", gameId: g.id, seatIndex: EXTRA_SEAT});
+    else if (isTableAdmin(g, getCommunity(g.communityId)) || (isStatsGame(g) && isSuperAdmin())) openModal({type:"pickSeat", gameId: g.id, seatIndex: EXTRA_SEAT});
   });
   app.querySelectorAll("[data-open-terms]").forEach(el => el.onclick = (e) => { e.stopPropagation(); openModal({type: "terms", back: modal}); });
   app.querySelectorAll("[data-theme-toggle]").forEach(el => el.onclick = (e) => { e.stopPropagation(); openModal({type: "themePicker"}); });
@@ -15193,6 +15310,19 @@ function attachHandlers(){
   });
   app.querySelectorAll("[data-rb-cancel-toggle]").forEach(el => el.onclick = () => { const k = nav.gameId + ":" + viewedPid(); rebuyCancelOpen[k] = !rebuyCancelOpen[k]; render(); });
   // "אעדכן בסוף הערב..." - saved as an event, so every device sees it
+  app.querySelectorAll("[data-stats-pick]").forEach(el => el.onclick = () => { playerViewTarget = el.dataset.statsPick; render(); });
+  app.querySelectorAll("[data-stats-field]").forEach(el => el.oninput = () => {
+    const k = nav.gameId + ":" + el.dataset.statsPid;
+    (statsDraft[k] || (statsDraft[k] = {}))[el.dataset.statsField] = el.value;
+    const er = el.closest(".st-screen").querySelector("[data-st-err]"); if (er) er.textContent = "";
+    const scr = el.closest(".st-screen"), buy = scr.querySelector('[data-stats-field="buy"]').value, end = scr.querySelector('[data-stats-field="end"]').value;
+    const r = statsResultHtml(buy, end), tile = scr.querySelector(".st-res");
+    scr.querySelector("[data-st-res]").textContent = r.text;
+    scr.querySelector("[data-st-res-l]").innerHTML = r.label || "&nbsp;";
+    tile.classList.toggle("win", r.cls === "win"); tile.classList.toggle("loss", r.cls === "loss");
+  });
+  app.querySelectorAll("[data-stats-field]").forEach(el => el.onfocus = () => { try { el.select(); } catch(e) {} });
+  app.querySelectorAll("[data-stats-save]").forEach(el => el.onclick = () => saveStats(nav.gameId, el.dataset.statsSave, el));
   app.querySelectorAll("[data-endreport-toggle]").forEach(el => el.onchange = async () => {
     const gameId = nav.gameId, pid = el.dataset.endreportToggle, on = el.checked;
     const type = on ? "end_report_on" : "end_report_off";
@@ -15977,7 +16107,7 @@ function attachHandlers(){
       // window opens (v2ClaimSeat does that for a first sit-down).
       if (canTakeSeatHere(g)) { await takeSeatAt(g, idx); return; }
       // Already sitting: a table admin seats someone else there.
-      if (isTableAdmin(g, c)) openModal({type:"pickSeat", gameId: nav.gameId, seatIndex: idx});
+      if (isTableAdmin(g, c) || (isStatsGame(g) && isSuperAdmin())) openModal({type:"pickSeat", gameId: nav.gameId, seatIndex: idx});
     };
   });
 
@@ -16633,7 +16763,7 @@ function attachHandlers(){
       const communityId = modal.communityId;
       const c = getCommunity(communityId);
       const p = c && c.roster.find(r => r.id === playerId);
-      const seatedNow = state.games.some(g => g.communityId === communityId && !g.closed && (g.seats || []).includes(playerId) && !(playerId in (g.cashouts || {})));
+      const seatedNow = state.games.some(g => g.communityId === communityId && !g.closed && !isStatsGame(g) && (g.seats || []).includes(playerId) && !(playerId in (g.cashouts || {})));
       const ok = await showConfirm(`להוריד את ${p ? p.name : "השחקן"} מהמועדון?${seatedNow ? " השחקן יושב עכשיו בשולחן פתוח." : ""} הערבים שכבר שיחק נשארים בהיסטוריה.`, {okLabel: "הורדה מהמועדון", cancelLabel: "ביטול"});
       if (!ok) return;
       el.disabled = true;
@@ -16704,6 +16834,8 @@ function attachHandlers(){
       modal = {type: "tourSetup", communityId: back.communityId, forNewGame: true, back, tour: t, tourSaved: JSON.stringify(tourSavedPart(t))};
       render();
     });
+    const statsBox = app.querySelector("[data-newgame-stats]");
+    if (statsBox) statsBox.onchange = () => { modal.stats = statsBox.checked; };
     const createBtn = app.querySelector("[data-create-game]");
     if (createBtn) createBtn.onclick = async () => {
       const c = getCommunity(modal.communityId);
@@ -16711,7 +16843,7 @@ function attachHandlers(){
       const name = nameInput.value.trim();
       // a tournament night takes its own copy of the settings (the club's, or as edited here)
       const isTourGame = modal.mode === "tour" && (isCommunityAdmin(c) || isSuperAdmin()) && !!c.tournamentSettings;
-      const tourExtra = isTourGame ? {gameType: "tournament", tournamentSettings: tourSavedPart(Object.assign({}, TOUR_DEFAULTS, modal.tour || c.tournamentSettings))} : null;
+      const tourExtra = isTourGame ? {gameType: "tournament", tournamentSettings: tourSavedPart(Object.assign({}, TOUR_DEFAULTS, modal.tour || c.tournamentSettings))} : (modal.stats && isSuperAdmin() ? {gameType: "stats"} : null);
       if (USE_RELATIONAL_API) {
         // A roster/link/create sequence of real network round trips - with no feedback
         // beforehand this read as the app just sitting there doing nothing, reported live
@@ -17380,6 +17512,17 @@ function attachHandlers(){
     if (seatBtn) seatBtn.onclick = async () => {
       const gameId = modal.gameId, start = modal.seatIndex, sel = [...(modal.sel || [])];
       if (!sel.length) return;
+      if (USE_RELATIONAL_API && isStatsGame(getGame(gameId))) {
+        seatBtn.disabled = true; showButtonLoading(seatBtn);
+        try {
+          for (const id of sel) {
+            const rr = getCommunity(getGame(gameId).communityId).roster.find(r => r.id === id);
+            if (rr) await v2ClaimFreeSeat(gameId, start, rr.id, rr.name, rr.gender);
+          }
+        } catch(e) { showAlert("שמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); }
+        closeModal();
+        return;
+      }
       if (USE_RELATIONAL_API) { openModal({type: "entryBuyin", gameId, group: {start, ids: sel}}); return; }
       seatBtn.disabled = true;
       showButtonLoading(seatBtn);

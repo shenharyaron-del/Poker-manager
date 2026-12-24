@@ -1443,7 +1443,7 @@ def _game_locked(cur, game_id):
         (game_id,),
     )
     row = cur.fetchone()
-    if not row or not row[0] or row[1]:
+    if not row or not row[0] or row[1] or row[2] == "stats":
         return False
     if (row[2] or "cash") == "tournament":
         return True
@@ -2649,8 +2649,11 @@ def v2_create_game():
     # A tournament night: a club admin's to open, with its own copy of the settings.
     game_type = body.get("gameType") or "cash"
     tour_settings = body.get("tournamentSettings")
-    if game_type not in ("cash", "tournament"):
+    if game_type not in ("cash", "tournament", "stats"):
         return jsonify({"error": "invalid gameType"}), 400
+    # A statistics-only night is the super admin's to open.
+    if game_type == "stats" and not _caller()["is_super"]:
+        return _forbidden()
     if game_type == "tournament":
         denied = _guard(community_id=community_id, need="community_admin")
         if denied:
@@ -3781,6 +3784,56 @@ def v2_set_cashout(game_id, player_id):
                 )
             else:
                 cur.execute("UPDATE games SET updated_at = now() WHERE id = %s", (game_id,))
+        conn.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/v2/games/<game_id>/stats/<player_id>", methods=["PUT"])
+def v2_set_stats(game_id, player_id):
+    """A statistics-only night: one player's total buy-in and what they ended with, saved
+    together. The super admin for anyone, everyone else only for their own player."""
+    denied = _guard(game_id=game_id)
+    if denied:
+        return denied
+    body = request.get_json(silent=True) or {}
+    buyins, cashout = body.get("buyins"), body.get("cashout")
+    if (not _valid_id(player_id) or not isinstance(buyins, list) or len(buyins) > 200
+            or not all(_valid_amount(a) for a in buyins) or not _valid_amount(cashout, allow_zero=True)):
+        return jsonify({"error": "buyins must be a list of positive numbers and cashout a number >= 0"}), 400
+    caller = _caller()
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT community_id, game_type FROM games WHERE id = %s", (game_id,))
+            row = cur.fetchone()
+            if not row:
+                conn.rollback()
+                return jsonify({"error": "game not found"}), 404
+            if row[1] != "stats":
+                conn.rollback()
+                return jsonify({"error": "not a statistics night"}), 400
+            if not caller["is_super"] and player_id not in _rights(cur, caller, row[0], game_id)["my_players"]:
+                conn.rollback()
+                return _forbidden()
+            cur.execute(
+                "INSERT INTO game_players (game_id, player_id, name) VALUES (%s,%s,%s) "
+                "ON CONFLICT (game_id, player_id) DO NOTHING",
+                (game_id, player_id, body.get("name")),
+            )
+            cur.execute("DELETE FROM buyins WHERE game_id = %s AND player_id = %s", (game_id, player_id))
+            for amount in buyins:
+                # the buy-ins count from when the night was opened
+                cur.execute(
+                    "INSERT INTO buyins (id, game_id, player_id, amount, ts, actor_name) "
+                    "SELECT %s, id, %s, %s, COALESCE(created_at, now()), %s FROM games WHERE id = %s",
+                    (secrets.token_hex(8), player_id, amount, body.get("actorName"), game_id),
+                )
+            # an edit keeps the time they left
+            cur.execute(
+                "INSERT INTO cashouts (game_id, player_id, amount, ts, arranged_with) VALUES (%s,%s,%s,now(),%s) "
+                "ON CONFLICT (game_id, player_id) DO UPDATE SET amount = EXCLUDED.amount",
+                (game_id, player_id, cashout, Json([])),
+            )
+            cur.execute("UPDATE games SET updated_at = now() WHERE id = %s", (game_id,))
         conn.commit()
     return jsonify({"ok": True})
 
