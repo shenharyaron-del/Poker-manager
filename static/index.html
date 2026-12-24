@@ -9012,6 +9012,8 @@ async function saveStats(gameId, shownPid, el){
         units.forEach(u => f.buyins.push({id: uid(), playerId: pid, amount: u, ts: Date.now(), actorName: myIdentity.name}));
         const was = f.cashouts[pid];
         f.cashouts[pid] = {amount: end, ts: was ? was.ts : Date.now(), arrangedWith: []};
+        if (!f.liveChips) f.liveChips = {};
+        f.liveChips[pid] = end;
       });
     }
     delete statsDraft[gameId + ":" + shownPid];
@@ -11349,7 +11351,8 @@ function renderTable(gameId){
   const seats = g.seats || new Array(9).fill(null);
   const buyinTotals = {};
   g.buyins.forEach(b => { buyinTotals[b.playerId] = (buyinTotals[b.playerId]||0) + b.amount; });
-  const liveChips = g.liveChips || {};
+  const liveChips = !isStatsGame(g) ? (g.liveChips || {})
+    : Object.assign({}, g.liveChips || {}, Object.fromEntries(Object.entries(g.cashouts || {}).map(([k, v]) => [k, v.amount])));
   if (DEBUG_SYNC) logSync(`renderTable: ${g.buyins.length} buyins, totals=${JSON.stringify(buyinTotals)}`);
 
   const seatedIds = seats.filter(Boolean);
@@ -11556,8 +11559,8 @@ function renderTable(gameId){
               return `<div class="extra-seat-plus taken${xout ? " out" : ""}" style="left:90%;top:95%;" title="${esc(xp ? xp.name : "")}"><span class="esp-circle">${esc(nameInitials(xp ? xp.name : ""))}</span><span class="esp-label esp-amount">${xline}</span></div>`; })() : ""}
         <div style="position:absolute;left:50%;top:33%;transform:translate(-50%,-50%);text-align:center;z-index:3;">
           <img src="/static/logo-p-crown.png" style="width:37px;height:auto;margin-bottom:8px;pointer-events:none;">
-          ${allCashedOut ? "" : `<div style="color:var(--muted);font-size:12px;">סה"כ קנייה ₪${totalBuyinAll}</div>`}
-          ${playersLeftMidNight ? `<div style="color:var(--muted);font-size:12px;">ז'יטונים של שחקנים שעזבו ₪${Math.round(leftChips)}</div>
+          ${allCashedOut || isStatsGame(g) ? "" : `<div style="color:var(--muted);font-size:12px;">סה"כ קנייה ₪${totalBuyinAll}</div>`}
+          ${isStatsGame(g) ? "" : playersLeftMidNight ? `<div style="color:var(--muted);font-size:12px;">ז'יטונים של שחקנים שעזבו ₪${Math.round(leftChips)}</div>
           <div style="color:var(--text);font-weight:700;font-size:13px;margin-top:4px;">נשארו בקופה ₪${Math.round(totalBuyinAll - leftChips)}</div>`
           : totalChipsAll > 0 ? `${allCashedOut ? "" : `<div style="color:var(--muted);font-size:12px;">סה"כ ז'יטונים ₪${totalChipsAll}</div>`}
           <div style="color:${diffColor};font-weight:700;font-size:13px;margin-top:4px;">${diffLabel}${Math.abs(diff)>=0.5?` ₪${Math.abs(Math.round(diff))}`:""}</div>` : ""}
@@ -16865,7 +16868,8 @@ function attachHandlers(){
             if (creatorPlayer.clientId !== myIdentity.id) await v2LinkRosterPlayer(c.id, creatorPlayer.id, myIdentity.id);
             // The creator isn't seated up front either - like everyone else they land on
             // the table and tap a free seat, which opens the entry-amount window.
-            await v2CreateGame(gid, c.id, name || null, modal.date, myIdentity.name, null, null, myIdentity.id, tourExtra);
+            const seatMe = !!tourExtra && tourExtra.gameType === "stats";
+            await v2CreateGame(gid, c.id, name || null, modal.date, myIdentity.name, seatMe ? creatorPlayer.id : null, seatMe ? creatorPlayer.name : null, myIdentity.id, tourExtra);
             if (!myIdentity.myPlayers) myIdentity.myPlayers = {};
             myIdentity.myPlayers[c.id] = creatorPlayer.id;
             saveIdentity();

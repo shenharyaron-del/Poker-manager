@@ -3833,7 +3833,8 @@ def v2_set_stats(game_id, player_id):
                 "ON CONFLICT (game_id, player_id) DO UPDATE SET amount = EXCLUDED.amount",
                 (game_id, player_id, cashout, Json([])),
             )
-            cur.execute("UPDATE games SET updated_at = now() WHERE id = %s", (game_id,))
+            cur.execute("UPDATE games SET live_chips = live_chips || %s::jsonb, updated_at = now() WHERE id = %s",
+                        (json.dumps({player_id: cashout}), game_id))
         conn.commit()
     return jsonify({"ok": True})
 
