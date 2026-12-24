@@ -789,6 +789,7 @@ html.theme-light .menu-sec{color:#9a5f12;}
 .ls-bi-err:empty{display:none;}
 html.theme-light .live-res .amt.pos{color:#15803d!important;}
 .must-fill{border-width:2px!important;box-shadow:0 0 0 3px rgba(212,175,55,.4),0 0 14px rgba(212,175,55,.5);}
+.st-sums{display:block;font-size:14px;color:var(--muted);font-weight:600;}
 .st-screen .st-field{display:block;position:relative;margin:0 0 10px;}
 .st-field span{display:block;text-align:center;color:var(--muted);font-size:16px;margin-bottom:4px;}
 .st-field input{width:100%;box-sizing:border-box;padding:7px 30px 7px 8px;font-size:22px;border-radius:12px;border:1px solid var(--gold);background:var(--input);color:var(--text);}
@@ -9017,9 +9018,54 @@ async function saveStats(gameId, shownPid, el){
       });
     }
     delete statsDraft[gameId + ":" + shownPid];
+    // done with my own amounts: on to the results
+    if (pid === (myIdentity.myPlayers || {})[g.communityId]) { noteTabLeave("results"); applyTabKey("results"); }
     render();
     showAlert("נשמר", 1500);
   } catch(e) { showAlert("שמירה נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); el.disabled = false; render(); }
+}
+// The "תוצאות" tab of a statistics night: everyone who saved amounts; my own numbers have a ✎,
+// and if I lost - who to pay (the winners, biggest first), with Bit / PayBox.
+function renderStatsResults(g, c){
+  const myId = myIdentity.myPlayers && myIdentity.myPlayers[g.communityId];
+  const round = v => Math.round(v * 100) / 100;
+  const rows = (g.players || []).filter(p => p.id in (g.cashouts || {})).map(p => {
+    const buy = round((g.buyins || []).filter(b => b.playerId === p.id).reduce((t, b) => t + b.amount, 0));
+    const end = round(g.cashouts[p.id].amount || 0);
+    return {id: p.id, name: p.name, buy, end, profit: round(end - buy)};
+  }).sort((a, b) => b.profit - a.profit);
+  const list = rows.map(r => {
+    const mine = r.id === myId;
+    return `<div class="res-st-row${mine ? " me" : ""}" style="cursor:default;">
+      <span class="nm">${esc(r.name)}${mine ? ` <small>(${g2("אתה", "את")})</small>` : ""}
+        <small class="st-sums">קנייה ₪${r.buy} · נשאר ₪${r.end}${mine ? ` <button type="button" class="co-edit-pen" data-stats-edit="${r.id}" title="שינוי הסכומים" aria-label="שינוי הסכומים">✎</button>` : ""}</small></span>
+      <span class="amt${r.profit > 0.005 ? " pos" : ""}" style="color:${profitColor(r.profit)};">₪${Math.abs(r.profit)}</span></div>`;
+  }).join("");
+  let pay = "";
+  const me = rows.find(r => r.id === myId);
+  const paid = id => (g.playerPayments || []).filter(pp => pp.fromPlayerId === id).reduce((t, pp) => t + (pp.amount || 0), 0);
+  const got = id => (g.playerPayments || []).filter(pp => pp.toPlayerId === id).reduce((t, pp) => t + (pp.amount || 0), 0);
+  let left = me ? round(-me.profit - paid(myId)) : 0;
+  if (left >= 0.5) {
+    const payRows = [];
+    for (const w of rows) {
+      if (left < 0.5) break;
+      const owed = round(w.profit - got(w.id));
+      if (w.id === myId || owed < 0.5) continue;
+      const amt = round(Math.min(owed, left));
+      left = round(left - amt);
+      const attrs = `data-pn-pay="${w.id}" data-pn-pid="${myId}" data-amt="${amt}"`;
+      payRows.push(`<div class="pn-row"><span class="pn-who"><bdi class="pn-nm">${esc(w.name)}</bdi></span>
+        <div class="pn-act"><span class="pn-val">₪${amt}</span>
+          <a href="${esc(playerBitLink(g, w.id) || "bit://")}" class="btn btn-sm" style="background:#0070E0;color:#fff;display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:15px;text-decoration:none;" ${attrs}><img src="/static/bit-icon.png" style="height:16px;width:auto;display:block;"> ביט</a>
+          <a href="https://links.payboxapp.com" class="btn btn-sm btn-blue pn-pb" style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:15px;text-decoration:none;" ${attrs}><img src="/static/paybox-icon.png" style="height:16px;width:auto;display:block;"> פייבוקס</a>
+        </div></div>`);
+    }
+    pay = `<div class="pn pn-box" style="margin-top:14px;"><div class="pn-head"><b>להעברה</b></div>
+      <div class="pn-list">${payRows.join("") || `<div class="pn-empty">אין כרגע למי להעביר</div>`}</div>
+      <div class="pn-sum">${left >= 0.5 ? `נשארו ₪${Math.round(left)} שאין עדיין למי להעביר` : `פתיחת ביט / פייבוקס מסמנת "שולם" אוטומטית`}</div></div>`;
+  }
+  return `<div class="res-st live-res">${list}${pay}${transfersFrameFor(g, c, myId, true)}</div>`;
 }
 function gameTabsScreen(g, c, seated){
   const spec = !seated && spectatorScreenOk(g);
@@ -9038,7 +9084,7 @@ function gameTabsScreen(g, c, seated){
   if (stats && !isSuperAdmin() && (tableSubView === "table")) tableSubView = "player";
   const canInvite = stats ? !g.closed : hasFreeSeat(g);
   // "תוצאות": from the moment someone has left the table
-  const hasResults = !stats && Object.keys(g.cashouts || {}).length > 0;
+  const hasResults = Object.keys(g.cashouts || {}).length > 0;
   const tab = tableSubView === "invite" && canInvite ? "invite"
     : tableSubView === "results" && hasResults ? "results"
     : tableSubView === "player" ? "game" : (tableTimelineOn() ? "timeline" : "table");
@@ -9056,7 +9102,7 @@ function gameTabsScreen(g, c, seated){
       <button type="button" class="game-stats-btn" data-open-my-stats title="הביצועים שלי" aria-label="הביצועים שלי">${icon('bar')}</button>
     </div>`;
   const content = tab === "game" && stats ? renderStatsScreen(g, c) : tab === "game" ? ((seated || spec) ? renderPlayerScreen(g.id) : renderUnseatedGameTab(g))
-    : tab === "invite" ? renderInviteTab(g, c) : tab === "results" ? renderLiveResultsTab(g, c) : renderTable(g.id);
+    : tab === "invite" ? renderInviteTab(g, c) : tab === "results" ? (stats ? renderStatsResults(g, c) : renderLiveResultsTab(g, c)) : renderTable(g.id);
   // acting for someone else no longer turns the page red - the strip at its top and the
   // highlighted player say it (see the player screen)
   const pageCls = tab === "game" ? " player-page" + ((seated || spec) && reporterOnlyScreen(g) ? " leave-screen" : "") : "";
@@ -15313,6 +15359,7 @@ function attachHandlers(){
   });
   app.querySelectorAll("[data-rb-cancel-toggle]").forEach(el => el.onclick = () => { const k = nav.gameId + ":" + viewedPid(); rebuyCancelOpen[k] = !rebuyCancelOpen[k]; render(); });
   // "אעדכן בסוף הערב..." - saved as an event, so every device sees it
+  app.querySelectorAll("[data-stats-edit]").forEach(el => el.onclick = () => { playerViewTarget = el.dataset.statsEdit; noteTabLeave("game"); applyTabKey("game"); render(); });
   app.querySelectorAll("[data-stats-pick]").forEach(el => el.onclick = () => { playerViewTarget = el.dataset.statsPick; render(); });
   app.querySelectorAll("[data-stats-field]").forEach(el => el.oninput = () => {
     const k = nav.gameId + ":" + el.dataset.statsPid;
