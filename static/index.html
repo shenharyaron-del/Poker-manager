@@ -11917,7 +11917,7 @@ function playedMinutes(g, id){
   const bs = g.buyins.filter(b => b.playerId === id && b.ts).sort((a, b) => a.ts - b.ts);
   const st = gameStartEvent(g), from = Math.max((bs[0] && bs[0].ts) || 0, (st && st.ts) || 0), end = ((g.cashouts || {})[id] || {}).ts;
   const min = from && end && end > from ? Math.round((end - from) / 60000) : null;
-  return min !== null && min >= 5 && min <= 12 * 60 ? min : null;
+  return min !== null && min >= 60 && min <= 7 * 60 ? min : null;   // for the time statistics: under an hour or over 7 is left out
 }
 
 function nightSummaryHtml(g, playerId, buyins, deleted, withTotals){
