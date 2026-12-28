@@ -9878,6 +9878,8 @@ function closedGameAlert(g, c){
   if (!g.closed) return null;
   // a tournament's prizes never add up to what was paid in - the fees stay with the organiser
   if (g.gameType === "tournament") return null;
+  // nor is a locked statistics night waiting for anyone, or balancing a pot
+  if (isStatsGame(g)) return null;
   const cashouts = g.cashouts || {};
   const stillSeated = (g.seats||[]).filter(pid => pid && !(pid in cashouts));
   if (stillSeated.length) {
