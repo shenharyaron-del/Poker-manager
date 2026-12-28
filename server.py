@@ -1443,9 +1443,10 @@ def _game_locked(cur, game_id):
         (game_id,),
     )
     row = cur.fetchone()
-    if not row or not row[0] or row[1] or row[2] == "stats":
+    if not row or not row[0] or row[1]:
         return False
-    if (row[2] or "cash") == "tournament":
+    # a statistics night is closed only by locking it by hand
+    if (row[2] or "cash") in ("tournament", "stats"):
         return True
     # final only once everyone who bought in has cashed out (and the pot balances)
     cur.execute("SELECT 1 FROM buyins b WHERE b.game_id = %s AND NOT EXISTS "
@@ -2753,8 +2754,10 @@ def v2_lock_game(game_id):
         return denied
     with get_db() as conn:
         with conn.cursor() as cur:
-            cur.execute("UPDATE games SET unlocked = %s, updated_at = now() WHERE id = %s RETURNING updated_at",
-                        (not bool(body.get("locked", True)), game_id))
+            locked = bool(body.get("locked", True))
+            # a statistics night has no other "end": locking closes it, unlocking opens it
+            cur.execute("UPDATE games SET unlocked = %s, closed = CASE WHEN game_type = 'stats' THEN %s ELSE closed END, "
+                        "updated_at = now() WHERE id = %s RETURNING updated_at", (not locked, locked, game_id))
             row = cur.fetchone()
         conn.commit()
     if not row:
