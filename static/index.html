@@ -3796,11 +3796,12 @@ async function v2TourRemoveReg(gameId, playerId){
 // the lock on a finished night's card: closed (gold) / open (green, the shackle swung up and out)
 const LOCK_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="4" y="10" width="16" height="11" rx="2.5" fill="currentColor"/><circle cx="12" cy="15.5" r="1.7" fill="#0b2a1f"/></svg>`;
 const UNLOCK_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 9.6-1.9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="4" y="10" width="16" height="11" rx="2.5" fill="currentColor"/><circle cx="12" cy="15.5" r="1.7" fill="#14532d"/></svg>`;
-function gameEnded(g){ return !!g && !!g.closed && (g.gameType === "tournament" || isGameSettled(g)); }
+// a statistics night has no pot to balance: it is over only when an admin locks it (closed)
+function gameEnded(g){ return !!g && !!g.closed && (g.gameType === "tournament" || isStatsGame(g) || isGameSettled(g)); }
 function gameLocked(g){ return gameEnded(g) && !g.unlocked; }
 async function v2LockGame(gameId, locked){
   await v2Fetch("POST", `/games/${gameId}/lock`, {locked: !!locked});
-  const g = getGame(gameId); if (g) g.unlocked = !locked;
+  const g = getGame(gameId); if (g) { g.unlocked = !locked; if (isStatsGame(g)) g.closed = !!locked; }
 }
 async function v2DeleteGame(gameId){
   try { await v2Fetch("DELETE", `/games/${gameId}`); }
@@ -8957,7 +8958,7 @@ function renderStatsScreen(g, c){
   const res = statsResultHtml(d.buy, d.end);
   const carousel = (admin && ids.length > 1) ? playersCarouselHtml("stats:" + g.id, g, c, ids, {onId: pid, meId: myId, attr: "data-stats-pick",
     under: id => { const v = statsValues(g, id), r = statsResultHtml(v.buy, v.end); return `<span class="pp-ci-amt" style="${r.cls === "win" ? "color:#16a34a;" : r.cls === "loss" ? "color:#dc2626;" : "opacity:.6;"}">${r.text}</span>`; }}) : "";
-  const field = (key, label) => `<label class="st-field"><span>${label}</span><input type="number" inputmode="decimal" min="0" autocomplete="off" data-stats-field="${key}" data-stats-pid="${pid}" placeholder="0" value="${esc(d[key])}"><i>₪</i></label>`;
+  const field = (key, label) => `<label class="st-field"><span>${label}</span><input type="number" inputmode="decimal" min="0" autocomplete="off" data-stats-field="${key}" data-stats-pid="${pid}" ${gameLocked(g) ? "disabled" : ""} placeholder="0" value="${esc(d[key])}"><i>₪</i></label>`;
   return `<div class="player-screen-scroll st-screen">
     ${carousel}
     <div class="ls-head"><span class="ls-av" style="background-image:url('${photo}')"></span><div class="ls-txt"><div class="ls-title">סטטיסטיקה</div><div class="ls-name"><bdi>${esc(name)}</bdi></div></div></div>
@@ -8965,7 +8966,7 @@ function renderStatsScreen(g, c){
     <div class="ls-bi-err" data-st-err></div>
     ${field("end", "סכום שנשאר בסוף הערב")}
     <div class="ls-tile ls-res st-res ${res.cls}"><span>רווח / הפסד</span><b data-st-res>${res.text}</b><small data-st-res-l>${res.label || "&nbsp;"}</small></div>
-    <button type="button" class="lv-confirm st-save" data-stats-save="${pid}">שמור</button>
+    ${gameLocked(g) ? `<p style="text-align:center;color:var(--muted);font-size:18px;font-weight:700;">המשחק נעול 🔒</p>` : `<button type="button" class="lv-confirm st-save" data-stats-save="${pid}">שמור</button>`}
   </div>`;
 }
 // My own player in this club, made and linked on the first save (like sitting down does).
@@ -9051,7 +9052,7 @@ function renderStatsResults(g, c){
     const mine = r.id === myId;
     return `<div class="res-st-row${mine ? " me" : ""}" style="cursor:default;">
       <span class="nm">${esc(r.name)}${mine ? ` <small>(${g2("אתה", "את")})</small>` : ""}${moves(r.id)}
-        <small class="st-sums">קנייה ₪${r.buy} · נשאר ₪${r.end}${mine ? ` <button type="button" class="co-edit-pen" data-stats-edit="${r.id}" title="שינוי הסכומים" aria-label="שינוי הסכומים">✎</button>` : ""}</small></span>
+        <small class="st-sums">קנייה ₪${r.buy} · נשאר ₪${r.end}${mine && !gameLocked(g) ? ` <button type="button" class="co-edit-pen" data-stats-edit="${r.id}" title="שינוי הסכומים" aria-label="שינוי הסכומים">✎</button>` : ""}</small></span>
       <span class="amt${r.profit > 0.005 ? " pos" : ""}" style="color:${profitColor(r.profit)};">₪${Math.abs(r.profit)}</span></div>`;
   }).join("");
   let pay = "";
@@ -10055,7 +10056,7 @@ function renderCommunity(communityId){
     const front = `
     <div class="card club-front ${g.closed?"":"card-open"}" data-open-game="${g.id}">
       <div class="row flex1"><div class="flex1"><div class="name serif">${isTour ? `<span class="gc-trophy">🏆</span>` : ""}${esc(g.name || ilDate(g.date))}</div>${g.name ? `<div class="gc-date">${esc(ilDate(g.date))}</div>` : ""}${isTour ? `<div class="gc-tour-sub">${tourSub}</div>` : ""}${gameAlert ? `<div class="game-alert-line">${gameAlert.text}</div>` : ""}</div><div class="game-status-col">${gameStatusBadge(g)}${treasurerFirstName(g) ? `<div class="game-treasurer">גיזבר: <bdi>${esc(treasurerFirstName(g))}</bdi></div>` : ""}</div></div>
-      ${gameEnded(g) ? `<button type="button" class="gc-lock${gameLocked(g) ? "" : " open"}" data-game-lock="${g.id}" aria-label="${gameLocked(g) ? "משחק נעול" : "משחק פתוח לעריכה"}">${gameLocked(g) ? LOCK_SVG : UNLOCK_SVG}</button>` : ""}
+      ${gameEnded(g) || isStatsGame(g) ? `<button type="button" class="gc-lock${gameLocked(g) ? "" : " open"}" data-game-lock="${g.id}" aria-label="${gameLocked(g) ? "משחק נעול" : "משחק פתוח לעריכה"}">${gameLocked(g) ? LOCK_SVG : UNLOCK_SVG}</button>` : ""}
       <div class="chev">${icon('chev')}</div>
     </div>`;
     if (!canInvite && !canDelete) return front.replace('class="card club-front ', 'class="card ');
@@ -11462,7 +11463,7 @@ function renderTable(gameId){
     if (i === EXTRA_SEAT) return ""; // the 10th seat isn't on the table (see EXTRA_SEAT)
     const [x,y] = SEAT_POS[visualPos(i)];
     if (!pid) {
-      if (allCashedOut) return ""; // once the night is over, empty seats are just clutter
+      if (allCashedOut || (isStatsGame(g) && gameLocked(g))) return ""; // once the night is over, empty seats are just clutter
       // Only the table/community creator can seat a guest into an empty seat - everyone
       // else gets a plain circle (no +) that's still a valid drop target for repositioning
       // an already-seated player via drag, just not tappable to add someone new.
@@ -14754,7 +14755,7 @@ function attachHandlers(){
     if (!g) return;
     const locked = gameLocked(g);
     if (!(c && isCommunityAdmin(c)) && !isSuperAdmin()) { showAlert(locked ? "המשחק נעול 🔒\nרק מנהל המועדון יכול לפתוח את הנעילה." : "המשחק פתוח לעריכה 🔓"); return; }
-    const ok = await showConfirm(locked ? "המשחק נעול 🔒\nלפתוח את הנעילה? אחרי הפתיחה אפשר לשנות ולמחוק את המשחק." : "לנעול שוב את המשחק? 🔒",
+    const ok = await showConfirm(locked ? "המשחק נעול 🔒\nלפתוח את הנעילה? אחרי הפתיחה אפשר לשנות ולמחוק את המשחק." : isStatsGame(g) ? "לנעול את המשחק? 🔒\nאחרי הנעילה אי אפשר להוסיף שחקנים או לשנות סכומים." : "לנעול שוב את המשחק? 🔒",
       {okLabel: locked ? "🔓 פתח נעילה" : "🔒 נעל", cancelLabel: "ביטול"});
     if (!ok) return;
     try { await v2LockGame(g.id, !locked); } catch(err) { if (!err.locked) showAlert("לא הצלחנו לשנות את הנעילה - נסו שוב."); }
