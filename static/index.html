@@ -5977,16 +5977,19 @@ function shrinkToClean(at, diff, S, circ){
 // ~10ms a chip. minFit: the smallest radius to consider, as a share of the crop - for
 // pictures already cropped tight around their chip (default: a chip from a third of the
 // crop up, anywhere near the middle).
-function roundChipCrop(srcCanvas, px, py, size, minFit){
+// exact: no edge search - the circle is the one inscribed in the square as given (a frame the
+// user moved or resized by hand says where the chip is).
+function roundChipCrop(srcCanvas, px, py, size, minFit, exact){
   const S = 160, half = Math.max(1, Math.round(size / 2));
   const sx = Math.max(0, px - half), sy = Math.max(0, py - half);
   const sw = Math.min(srcCanvas.width, px + half) - sx, sh = Math.min(srcCanvas.height, py + half) - sy;
   const tmp = document.createElement("canvas"); tmp.width = S; tmp.height = S;
   const tctx = tmp.getContext("2d", {willReadFrequently: true});
-  tctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, S, S);
+  if (exact) tctx.drawImage(srcCanvas, px - size / 2, py - size / 2, size, size, 0, 0, S, S);
+  else tctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, S, S);
   const c = S / 2, maxR = S / 2 - 1;
-  let circ = {cx: c, cy: c, r: maxR * 0.97};
-  try {
+  let circ = {cx: c, cy: c, r: exact ? S / 2 : maxR * 0.97};
+  if (!exact) try {
     const d = tctx.getImageData(0, 0, S, S).data;
     const at = (x, y) => { const i = (Math.round(y) * S + Math.round(x)) * 4; return [d[i], d[i + 1], d[i + 2]]; };
     const diff = (p, q) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]);
@@ -17214,7 +17217,7 @@ function attachHandlers(){
         const py = Math.round((e.clientY - rect.top) * scaleY);
         pt.x = Math.max(0, Math.min(photoEl.naturalWidth, px));
         pt.y = Math.max(0, Math.min(photoEl.naturalHeight, py));
-        pt.image = cropChipImage(drag.canvas, pt.x, pt.y, pt.size || 20); pt.cut = chipCutPct(1);
+        pt.image = roundChipCrop(drag.canvas, pt.x, pt.y, pt.size || 20, undefined, true); pt.cut = chipCutPct(1);
         markerEl.style.left = (pt.x/photoEl.naturalWidth*100) + "%";
         markerEl.style.top = (pt.y/photoEl.naturalHeight*100) + "%";
         updatePointDisplay(pt);
@@ -17245,7 +17248,7 @@ function attachHandlers(){
           pt.size = newSize;
           pt.x = Math.round(rdrag.ax + sx*newSize/2);
           pt.y = Math.round(rdrag.ay + sy*newSize/2);
-          pt.image = cropChipImage(rdrag.canvas, pt.x, pt.y, pt.size); pt.cut = chipCutPct(1);
+          pt.image = roundChipCrop(rdrag.canvas, pt.x, pt.y, pt.size, undefined, true); pt.cut = chipCutPct(1);
           markerEl.style.left = (pt.x/photoEl.naturalWidth*100) + "%";
           markerEl.style.top = (pt.y/photoEl.naturalHeight*100) + "%";
           markerEl.style.width = (newSize/photoEl.naturalWidth*100) + "%";
