@@ -789,6 +789,10 @@ html.theme-light .menu-sec{color:#9a5f12;}
 .ls-bi-err:empty{display:none;}
 html.theme-light .live-res .amt.pos{color:#15803d!important;}
 .must-fill{border-width:2px!important;box-shadow:0 0 0 3px rgba(212,175,55,.4),0 0 14px rgba(212,175,55,.5);}
+.chip-sets{display:flex;gap:8px;margin-bottom:8px;}
+.chip-sets button{flex:1;padding:9px 0;border-radius:10px;border:1.5px solid var(--card-b);background:none;color:var(--muted);font:inherit;font-size:18px;font-weight:800;cursor:pointer;}
+.chip-sets button.on{border-color:var(--gold);color:var(--gold);}
+.chip-set-use{margin:0 0 12px;}
 .st-moves{font-size:13px;color:var(--muted);font-weight:600;}
 .st-pot{margin:12px 0;text-align:center;font-size:20px;font-weight:800;color:var(--text);}
 .st-sums{display:block;font-size:14px;color:var(--muted);font-weight:600;}
@@ -3589,15 +3593,16 @@ async function v2UpdateCommunity(communityId, fields){
   return result.updatedAt;
 }
 
-async function v2SetChipValues(communityId, chipValues, chipRatio){
+async function v2SetChipValues(communityId, chipValues, chipRatio, sets){
   const result = await withConflictRetry(
-    () => v2Fetch("PUT", `/communities/${communityId}/chip-values`, {chipValues, chipRatio, updatedAt: getCommunity(communityId).updatedAt}),
+    () => v2Fetch("PUT", `/communities/${communityId}/chip-values`, Object.assign({chipValues, chipRatio, updatedAt: getCommunity(communityId).updatedAt}, sets || {})),
     async () => { state.communities = await v2Fetch("GET", "/communities"); }
   );
   if (result.conflict) return false;
   const c = getCommunity(communityId);
   c.chipValues = chipValues;
   c.chipRatio = chipRatio;
+  if (sets) Object.assign(c, sets);
   c.updatedAt = result.updatedAt;
   return true;
 }
@@ -6448,7 +6453,7 @@ function closeModal(){ const back = modal && modal.back; setupDraft = null; moda
 // "שמור שינויים" under the tabs saves everything at once (see saveAllSetup). The draft
 // lives only as long as the setup modal is open - any other modal, or closing it, drops it.
 //   setupDraft = {communityId, dirty:Set<"chips"|"payments"|"buyins">,
-//     chips?:{points, ratio}, payments?:{paybox:{id:{name,link}}, bit:{id:{name,link}}},
+//     chips?:{points, ratio, editSet, activeSet, other:{points, ratio}}, payments?:{paybox:{id:{name,link}}, bit:{id:{name,link}}},
 //     buyins?:[string,...]}
 let setupDraft = null;
 const SETUP_MODAL_TYPES = ["chipSetup", "payboxSettings", "buyinSetup", "permSetup"];
@@ -6466,9 +6471,24 @@ function markSetupDirty(){ if (isSetupModal(modal) && setupDraft) setupDraft.dir
 function openChipSetupModal(communityId){
   const c = getCommunity(communityId);
   const d = ensureSetupDraft(communityId);
-  const existing = d.chips ? d.chips.points.map(pt => Object.assign({}, pt))
-    : (c.chipValues||[]).map(cv => ({id: cv.id || uid(), image: cv.image || null, value: String(cv.value)}));
-  openModal({type:"chipSetup", communityId, imageSrc: null, points: existing});
+  const asPoints = list => (list||[]).map(cv => ({id: cv.id || uid(), image: cv.image || null, value: String(cv.value)}));
+  const existing = d.chips ? d.chips.points.map(pt => Object.assign({}, pt)) : asPoints(c.chipValues);
+  // two sets: the one being edited is in points/ratio, the other waits in `other`
+  const activeSet = d.chips && d.chips.activeSet ? d.chips.activeSet : (c.chipSetActive || 1);
+  const alt = c.chipSetAlt || {};
+  const other = d.chips && d.chips.other ? d.chips.other : {points: asPoints(alt.chipValues), ratio: String(alt.chipRatio || 1)};
+  openModal({type:"chipSetup", communityId, imageSrc: null, points: existing, activeSet,
+    editSet: d.chips && d.chips.editSet ? d.chips.editSet : activeSet, other,
+    ratio: d.chips && d.chips.ratio !== undefined ? d.chips.ratio : String(c.chipRatio || 1)});
+}
+// What the chip tab holds right now, typed values included.
+function readChipModal(){
+  const points = (modal.points||[]).map(pt => {
+    const inp = document.querySelector(`[data-chip-value-input="${pt.id}"]`);
+    return Object.assign({}, pt, {value: inp ? inp.value : pt.value});
+  });
+  const r = document.getElementById("chip-ratio-input");
+  return {points, ratio: r ? r.value : modal.ratio, editSet: modal.editSet, activeSet: modal.activeSet, other: modal.other};
 }
 function openBuyinSetupModal(communityId){
   ensureSetupDraft(communityId);
@@ -6483,12 +6503,7 @@ function captureSetupDraft(){
   if (!setupDraft.dirty.has(tab)) return;
   const q = (sel) => document.querySelector(sel);
   if (tab === "chips") {
-    const points = (modal.points||[]).map(pt => {
-      const inp = q(`[data-chip-value-input="${pt.id}"]`);
-      return Object.assign({}, pt, {value: inp ? inp.value : pt.value});
-    });
-    const r = q("#chip-ratio-input");
-    setupDraft.chips = {points, ratio: r ? r.value : (setupDraft.chips ? setupDraft.chips.ratio : undefined)};
+    setupDraft.chips = readChipModal();
   } else if (tab === "buyins") {
     setupDraft.buyins = Array.from(document.querySelectorAll("[data-buyin-amount-input]"))
       .sort((a,b) => parseInt(a.dataset.buyinAmountInput) - parseInt(b.dataset.buyinAmountInput)).map(el => el.value);
@@ -6533,9 +6548,18 @@ async function tryCloseSetupModal(){
 }
 // Each section's save, given already-captured draft values. Return false (after showing
 // their own alert) on failure, so saveAllSetup can stop there.
+// The draft's two sets as {active, alt} - which one is played with, and which waits.
+function chipSetsOf(chips){
+  const edited = {points: chips.points, ratio: chips.ratio}, other = chips.other || {points: [], ratio: "1"};
+  const editedIsActive = !chips.editSet || chips.editSet === chips.activeSet;
+  return {active: editedIsActive ? edited : other, alt: editedIsActive ? other : edited};
+}
 function validateSetupChips(chips){
-  const values = chips.points.filter(pt => { const v = parseFloat(pt.value); return !isNaN(v) && v >= 0; });
-  const ratio = parseFloat(chips.ratio);
+  const {active, alt} = chipSetsOf(chips);
+  const valid = list => list.filter(pt => { const v = parseFloat(pt.value); return !isNaN(v) && v >= 0; });
+  const values = valid(active.points);
+  if (!values.length && valid(alt.points).length) return "הסט שנבחר למשחק ריק - הזינו בו ערכים או בחרו את הסט השני.";
+  const ratio = parseFloat(active.ratio);
   if (!values.length && !(ratio > 0)) return "צריך להזין ערך לפחות לז'יטון אחד, או יחס ז'יטונים.";
   return null;
 }
@@ -6559,18 +6583,19 @@ function setupSaveErrorText(e, tab){
   return `שמירת ${where} נכשלה - בדקו את החיבור לאינטרנט ונסו שוב.`;
 }
 async function saveSetupChips(communityId, chips){
-  const values = [];
-  chips.points.forEach(pt => {
-    const v = parseFloat(pt.value);
-    if (!isNaN(v) && v >= 0) values.push({id: pt.id, image: pt.image, value: v});
-  });
-  const ratio = parseFloat(chips.ratio);
+  const {active, alt} = chipSetsOf(chips);
+  const clean = list => list.filter(pt => { const v = parseFloat(pt.value); return !isNaN(v) && v >= 0; })
+    .map(pt => ({id: pt.id, image: pt.image, value: parseFloat(pt.value)}));
+  const values = clean(active.points), altValues = clean(alt.points);
+  const altRatio = parseFloat(alt.ratio);
+  const sets = chips.activeSet ? {chipSetActive: chips.activeSet, chipSetAlt: {chipValues: altValues, chipRatio: altRatio > 0 ? altRatio : 1}} : null;
+  const ratio = parseFloat(active.ratio);
   const validRatio = !isNaN(ratio) && ratio > 0;
   // A point's image is only a fresh data: URL if it was just captured/cropped this
   // session - one carried over unchanged from the saved values is already an uploaded
   // /api/photos/... URL, so only the new ones need uploading.
   try {
-    await Promise.all(values.map(async (v) => {
+    await Promise.all(values.concat(altValues).map(async (v) => {
       if (v.image && v.image.startsWith("data:")) v.image = await uploadPhoto(v.image);
     }));
   } catch(e) { showAlert("העלאת תמונות הז'יטונים נכשלה - בדקו את החיבור לאינטרנט ונסו שוב."); return false; }
@@ -6579,8 +6604,8 @@ async function saveSetupChips(communityId, chips){
     try {
       // an emptied list ("איפוס כל הז'יטונים") really empties it; otherwise a list with no valid
       // values keeps the saved chips
-      const list = values.length || !chips.points.length ? values : (c.chipValues || []);
-      const ok = await v2SetChipValues(communityId, list, validRatio ? ratio : c.chipRatio);
+      const list = values.length || !active.points.length ? values : (c.chipValues || []);
+      const ok = await v2SetChipValues(communityId, list, validRatio ? ratio : c.chipRatio, sets);
       if (!ok) { showAlert("לא הצלחנו לשמור בגלל התנגשות עם שמירה אחרת - נסו את הפעולה שוב."); return false; }
     } catch(e) { showAlert(setupSaveErrorText(e, "chips")); return false; }
   } else {
@@ -6588,6 +6613,7 @@ async function saveSetupChips(communityId, chips){
       const c = getCommunity(communityId);
       if (values.length) c.chipValues = values;
       if (validRatio) c.chipRatio = ratio;
+      if (sets) Object.assign(c, sets);
     });
   }
   return true;
@@ -12777,11 +12803,14 @@ function renderModal(m){
     // A ratio typed earlier and then left for another tab (see captureSetupDraft) comes
     // back as typed; otherwise the saved one.
     const draftRatio = setupDraft && setupDraft.communityId === m.communityId && setupDraft.chips ? setupDraft.chips.ratio : undefined;
-    const shownRatio = draftRatio !== undefined ? draftRatio : (c.chipRatio || 1);
+    const shownRatio = m.ratio !== undefined ? m.ratio : draftRatio !== undefined ? draftRatio : (c.chipRatio || 1);
+    const setsHtml = sa ? "" : `<div class="chip-sets">${[1, 2].map(n => `<button type="button" class="${m.editSet === n ? "on" : ""}" data-chip-set="${n}">סט ${n}${m.activeSet === n ? " ✓" : ""}</button>`).join("")}</div>
+      <label class="checkbox-row chip-set-use"><input type="checkbox" data-chip-set-use ${m.editSet === m.activeSet ? "checked disabled" : ""}><span class="flex1">${m.editSet === m.activeSet ? "משחקים עם הסט הזה" : "לשחק עם הסט הזה"}</span></label>`;
     if (!m.imageSrc) {
       body = `
         ${sa ? "" : setupTabsHtml(m.communityId, "chips")}
         ${sa ? "" : `<p style="color:var(--muted);font-size:16px;margin:0 0 14px;">ערכי הז'יטונים ויחס ההמרה (אופציונלי) - כלי עזר לספירת הז'יטונים בסוף הערב.</p>`}
+        ${setsHtml}
         <fieldset class="leave-frame setup-frame">
         <legend>יחס ז'יטונים</legend>
         <div class="field">
@@ -12816,6 +12845,7 @@ function renderModal(m){
       body = `
         ${sa ? "" : setupTabsHtml(m.communityId, "chips")}
         ${sa ? "" : `<p style="color:var(--muted);font-size:16px;margin:0 0 14px;">ערכי הז'יטונים ויחס ההמרה (אופציונלי) - כלי עזר לספירת הז'יטונים בסוף הערב.</p>`}
+        ${setsHtml}
         <fieldset class="leave-frame setup-frame">
         <legend>הוספת ויזואליות של הז'יטונים</legend>
         <div style="width:100%;margin-bottom:10px;position:relative;">
@@ -17263,6 +17293,19 @@ function attachHandlers(){
     });
     const retakeBtn = app.querySelector("[data-retake-photo]");
     if (retakeBtn) retakeBtn.onclick = () => updateModal({imageSrc: null});
+    app.querySelectorAll("[data-chip-set]").forEach(el => el.onclick = () => {
+      const n = Number(el.dataset.chipSet);
+      if (n === modal.editSet) return;
+      if (modal.analyzingChips) { showAlert("רגע, עדיין מזהים את הז'יטונים בתמונה..."); return; }
+      const cur = readChipModal(), next = modal.other;
+      // looking at the other set is not an edit by itself - keep the tab clean if it was
+      const wasDirty = setupDraft && setupDraft.dirty.has("chips");
+      updateModal({editSet: n, points: next.points, ratio: next.ratio, other: {points: cur.points, ratio: cur.ratio}, imageSrc: null, roundCutUndo: null});
+      if (!wasDirty && setupDraft) setupDraft.dirty.delete("chips");
+      else captureSetupDraft();
+    });
+    const useSet = app.querySelector("[data-chip-set-use]");
+    if (useSet) useSet.onchange = () => { const cur = readChipModal(); updateModal({activeSet: modal.editSet, points: cur.points, ratio: cur.ratio}); };
   }
 
   if (modal && modal.type === "avatarCreator") {
