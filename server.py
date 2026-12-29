@@ -320,6 +320,10 @@ _INIT_STATEMENTS = (
     # pauseReason} in server ms - every phone works the level and time left out of these
     # and the blind structure, so nothing ticks on the server.
     "ALTER TABLE games ADD COLUMN IF NOT EXISTS tournament_state JSONB",
+    # A club may keep two chip sets: chip_values/chip_ratio always hold the one being played
+    # with (chip_set_active says whether that's set 1 or 2), the other waits in chip_set_alt.
+    "ALTER TABLE communities ADD COLUMN IF NOT EXISTS chip_set_active INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE communities ADD COLUMN IF NOT EXISTS chip_set_alt JSONB",
     # The final result of a tournament night (see v2_tournament_finish): places, prizes, deal.
     "ALTER TABLE games ADD COLUMN IF NOT EXISTS tournament_results JSONB",
     # During the tournament: when a player went out (and in which level), their last chip
@@ -1106,8 +1110,9 @@ def _num(x):
 def _row_to_community(row):
     (cid, name, created_by, created_by_name, chip_ratio, active_paybox_link_id,
      settlement_default, updated_at, last_participants, buyin_amounts, active_bit_link_id,
-     created_at, tournament_settings, buyin_allow_other) = row
+     created_at, tournament_settings, buyin_allow_other, chip_set_active, chip_set_alt) = row
     return {
+        "chipSetActive": chip_set_active or 1, "chipSetAlt": chip_set_alt,
         "id": cid, "name": name, "createdBy": _pub(created_by), "createdByName": created_by_name,
         "chipRatio": _num(chip_ratio), "activePayboxLinkId": active_paybox_link_id,
         "activeBitLinkId": active_bit_link_id,
@@ -1568,7 +1573,7 @@ def v2_list_communities():
             cur.execute(
                 "SELECT id, name, created_by, created_by_name, chip_ratio, active_paybox_link_id, "
                 "settlement_default, updated_at, last_participants, buyin_amounts, active_bit_link_id, "
-                "created_at, tournament_settings, buyin_allow_other FROM communities ORDER BY name"
+                "created_at, tournament_settings, buyin_allow_other, chip_set_active, chip_set_alt FROM communities ORDER BY name"
             )
             communities = [_row_to_community(r) for r in cur.fetchall()]
             if visible is not None:
@@ -2138,6 +2143,8 @@ def v2_duplicate_community(community_id):
                 "VALUES (%s,%s,%s,%s,%s,%s,%s)",
                 (new_id, new_name, created_by, created_by_name, chip_ratio, Json(buyin_amounts) if buyin_amounts is not None else None, buyin_allow_other),
             )
+            cur.execute("UPDATE communities n SET chip_set_active = o.chip_set_active, chip_set_alt = o.chip_set_alt "
+                        "FROM communities o WHERE n.id = %s AND o.id = %s", (new_id, community_id))
 
             cur.execute(
                 "SELECT id, image, value, sort_order FROM chip_values WHERE community_id = %s", (community_id,)
@@ -2422,6 +2429,17 @@ def v2_set_chip_values(community_id):
             return jsonify({"error": "each chip value needs an id and a number >= 0"}), 400
     if chip_ratio is not None and not _valid_amount(chip_ratio):
         return jsonify({"error": "chipRatio must be a positive number"}), 400
+    # the second set - only when the sender knows about it (else it's left as it is)
+    active_set, alt = body.get("chipSetActive"), body.get("chipSetAlt")
+    if active_set is not None:
+        if active_set not in (1, 2):
+            return jsonify({"error": "chipSetActive must be 1 or 2"}), 400
+        if alt is not None:
+            alt_values = alt.get("chipValues") if isinstance(alt, dict) else None
+            if not isinstance(alt_values, list) or len(alt_values) > 50 or not all(
+                    isinstance(cv, dict) and _valid_id(cv.get("id")) and _valid_amount(cv.get("value"), allow_zero=True)
+                    for cv in alt_values) or (alt.get("chipRatio") is not None and not _valid_amount(alt.get("chipRatio"))):
+                return jsonify({"error": "bad chipSetAlt"}), 400
     with get_db() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -2433,6 +2451,9 @@ def v2_set_chip_values(community_id):
             if not row:
                 conn.commit()
                 return jsonify({"conflict": True}), 409
+            if active_set is not None:
+                cur.execute("UPDATE communities SET chip_set_active = %s, chip_set_alt = %s WHERE id = %s",
+                            (active_set, Json(alt) if alt is not None else None, community_id))
             cur.execute("DELETE FROM chip_values WHERE community_id = %s", (community_id,))
             for i, cv in enumerate(values):
                 cur.execute(
